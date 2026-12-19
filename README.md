@@ -167,6 +167,8 @@ https://raw.githubusercontent.com/lucasvhol/reroute-web/main/ubo/experimental/re
 
 EinzzTools, TikVib, PeekProfile, AnonyIG and PeekVoya do not provide a direct URL for every supported item. Reroute Web passes a cleaned address or username in a `#reroute=VALUE` fragment, then a small script removes the fragment, fills the viewer's search field and submits the form. The fragment is not sent in the initial HTTP request, but the viewer receives the value when its form is submitted.
 
+Some viewers (TikVib, PeekProfile) show a Cloudflare check first and reload once it passes. The value is kept in that tab's `sessionStorage` for the viewer's site for up to 90 seconds, so it is still typed in after the check, and it is deleted as soon as it has been filled in.
+
 The handoff is included in each distribution; AdGuard uses a trusted JavaScript rule, which also requires an environment that supports custom JavaScript injection. Prefer userscripts if injection is restricted. The script does not read cookies or fill the optional TikTok session ID field. Selectors live in [config/experimental.toml](config/experimental.toml) and can break when the viewer changes its interface.
 
 ### Loop guard
