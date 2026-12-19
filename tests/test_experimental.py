@@ -353,7 +353,9 @@ def test_loop_guard_keeps_page_a_provider_sent_back():
 
 HANDOFF_RUNNER = r"""
 const vm = require('node:vm');
-const [code, href] = process.argv.slice(1);
+const [code, href, storedArg, boxArg] = process.argv.slice(1);
+// undefined: no sessionStorage at all; null: empty sessionStorage; else the stored entry.
+const stored = storedArg === 'undefined' ? undefined : JSON.parse(storedArg);
 const url = new URL(href);
 const log = [];
 class Input {
@@ -369,20 +371,43 @@ const form = { querySelectorAll: () => [button] };
 const input = new Input();
 const document = {
   readyState: 'complete',
-  querySelectorAll: selector => (selector.includes('input') ? [input] : []),
+  querySelectorAll: selector => (boxArg !== 'nobox' && selector.includes('input') ? [input] : []),
   addEventListener() {},
 };
 const location = { hostname: url.hostname, hash: url.hash, pathname: url.pathname, search: url.search };
 const history = { state: null, replaceState: (s, t, u) => log.push(['replaceState', u]) };
-vm.runInNewContext(code, { location, history, document, Event: class { constructor(type) { this.type = type; } },
-  setTimeout: (fn) => fn(), MutationObserver: class { observe() {} disconnect() {} } });
-process.stdout.write(JSON.stringify({ value: input.value, log }));
+const context = { location, history, document, Event: class { constructor(type) { this.type = type; } },
+  setTimeout: (fn) => fn(), MutationObserver: class { observe() {} disconnect() {} } };
+if (stored !== undefined) {
+  const items = new Map(stored === null ? [] : [['reroute-web:handoff', stored]]);
+  context.sessionStorage = {
+    getItem: key => (items.has(key) ? items.get(key) : null),
+    setItem: (key, v) => items.set(key, String(v)),
+    removeItem: key => items.delete(key),
+  };
+  context.storage = items;
+}
+vm.runInNewContext(code, context);
+const result = { value: input.value, log };
+if (context.storage) result.stored = context.storage.get('reroute-web:handoff') ?? null;
+process.stdout.write(JSON.stringify(result));
 """
 
 
-def run_handoff(href: str) -> dict:
+def run_handoff(href: str, storage: object = ..., *, box: bool = True) -> dict:
+    """Runs the handoff on `href`.
+
+    storage: ... for no sessionStorage, None for an empty one, else the stored handoff entry (a string).
+    box: False when the search box is not on the page yet (a bot check is showing).
+    """
     code = handoff_code({"einzzcookie.org": {"input": "input[type=\"text\"]"}, "tikvib.com": {"input": "input"}})
-    completed = subprocess.run([NODE, "-e", HANDOFF_RUNNER, code, href], capture_output=True, text=True, check=True)
+    stored = "undefined" if storage is ... else json.dumps(storage)
+    completed = subprocess.run(
+        [NODE, "-e", HANDOFF_RUNNER, code, href, stored, "box" if box else "nobox"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return json.loads(completed.stdout)
 
 
@@ -400,6 +425,43 @@ def test_handoff_fills_and_submits_the_search_box():
     ]
     # www. is ignored when looking up the viewer.
     assert run_handoff("https://www.tikvib.com/#reroute=khaby.lame")["value"] == "khaby.lame"
+
+
+@needs_node
+def test_handoff_waits_out_a_bot_check_reload():
+    """Behind a Cloudflare check the box is missing at first; the page that loads after the check gets the value."""
+    href = "https://www.tikvib.com/#reroute=https://www.tiktok.com/@khaby.lame/video/1"
+    challenge = run_handoff(href, None, box=False)
+    assert challenge["log"] == [["replaceState", "/"]]
+    entry = json.loads(challenge["stored"])
+    assert entry["value"] == "https://www.tiktok.com/@khaby.lame/video/1"
+    # The reloaded page has no fragment any more; the value comes from sessionStorage and is then dropped.
+    after = run_handoff("https://www.tikvib.com/", challenge["stored"])
+    assert after["value"] == "https://www.tiktok.com/@khaby.lame/video/1"
+    assert ["click"] in after["log"]
+    assert after["stored"] is None
+
+
+@needs_node
+def test_handoff_clears_the_value_once_typed():
+    result = run_handoff("https://einzzcookie.org/#reroute=khaby.lame", None)
+    assert result["value"] == "khaby.lame"
+    assert result["stored"] is None
+
+
+@needs_node
+@pytest.mark.parametrize(
+    "entry",
+    [
+        '{"value": "khaby.lame", "at": 0}',  # expired
+        '{"value": "", "at": 9e15}',
+        "not json",
+    ],
+)
+def test_handoff_ignores_stale_or_bad_stored_values(entry):
+    result = run_handoff("https://www.tikvib.com/", entry)
+    assert result["value"] == ""
+    assert result["log"] == []
 
 
 @needs_node

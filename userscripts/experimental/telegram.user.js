@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - telegram
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.0
+// @version      1.6.1
 // @description  Redirects Telegram to Telegram web preview.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
