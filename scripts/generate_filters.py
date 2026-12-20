@@ -451,7 +451,7 @@ def render_userscript(filter_def: dict) -> str:
     patterns = menu_match_patterns(every) if toggles or fallbacks else match_patterns(every)
     header = [
         "// ==UserScript==",
-        f"// @name         {title(filter_def)}",
+        f"// @name         {filter_def.get('userscript_name', title(filter_def))}",
         # Kept from the old repository name: managers identify installed scripts by name and namespace.
         "// @namespace    https://github.com/lucasvhol/adguard-access-redirector",
         "// @author       lucasvhol",

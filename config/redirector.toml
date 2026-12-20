@@ -393,6 +393,8 @@ parts = [["articles", "unwall"]]
 # Its userscript also carries every single-provider experimental list as a menu toggle, off by default.
 [[filters]]
 name = "all-in-one"
+# Name shown in userscript managers (Hol renamed it on Dec 20 2026); the lists keep their titles.
+userscript_name = "ReRoute Web"
 experimental_toggles = true
 parts = [
     ["twitter", "xitter"], ["instagram", "imginn"], ["tiktok", "exporttok"],

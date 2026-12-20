@@ -58,7 +58,8 @@ def test_userscripts_match_filter_lists():
 def test_userscript_header(name):
     text = (USERSCRIPTS / f"{name}.user.js").read_text()
     header = text[: text.index("// ==/UserScript==")]
-    assert f"// @name         Reroute Web - {name}\n" in header
+    expected = "ReRoute Web" if name == "all-in-one" else f"Reroute Web - {name}"
+    assert f"// @name         {expected}\n" in header
     assert re.search(r"// @downloadURL .*/userscripts/" + re.escape(name) + r"\.user\.js\n", header)
     assert "// @run-at       document-start\n" in header
     assert "// @noframes\n" in header
