@@ -30,8 +30,8 @@ from scripts.generate_filters import (
     outputs,
     platforms,
     render,
-    tweaks,
     script_hosts,
+    tweaks,
 )
 from tests.test_rules import ROOT, transform
 from tests.test_ubo import run_scriptlet, scriptlet_code
