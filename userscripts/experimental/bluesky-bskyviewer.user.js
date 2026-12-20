@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - bluesky-bskyviewer
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.1
+// @version      1.8.2
 // @description  Redirects Bluesky to BskyViewer. Backups: WitchSky, Skyview.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

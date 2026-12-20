@@ -18,7 +18,7 @@
 #
 # Every provider here comes from https://fmhy.net/social-media-tools. See README "Experimental".
 
-version = "1.8.1"
+version = "1.8.2"
 
 # --------------------------------------------------------------------------- X
 # TwStalker mirrors X's paths (/user, /user/status/ID); checked on a live profile page.
@@ -443,23 +443,24 @@ routes.playlist = 'https://invidious.tiekoetter.com/playlist?list=$3'
 
 # ---------------------------------------------------------------------- Settings panel
 # Sidebar sections of the all-in-one userscript's settings panel, in order. Every platform the panel
-# shows must be in exactly one section; within a section, platforms keep this order.
+# shows must be in exactly one section; within a section, platforms keep this order. `icon` names a
+# line icon drawn by scripts/settings.js (ICONS).
 [[settings_sections]]
 id = "social"
 title = "Social"
-icon = "\U0001F4AC"
+icon = "social"
 platforms = ["twitter", "instagram", "tiktok", "reddit", "facebook", "bluesky", "tumblr", "pinterest", "telegram"]
 
 [[settings_sections]]
 id = "media"
 title = "Video & images"
-icon = "\u25B6\uFE0F"
+icon = "media"
 platforms = ["youtube", "twitch", "imgur", "pixiv", "tenor"]
 
 [[settings_sections]]
 id = "reading"
 title = "Reading"
-icon = "\U0001F4D6"
+icon = "reading"
 platforms = ["articles", "medium", "quora", "fandom", "genius", "goodreads"]
 
 # ---------------------------------------------------------------------- YouTube tweaks

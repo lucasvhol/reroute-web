@@ -524,7 +524,8 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const { script, cases, steps, confirmed, referrer } = JSON.parse(fs.readFileSync(0, 'utf8'));
 class Element {
-  constructor(tag) { Object.assign(this, { tag, children: [], listeners: {}, attributes: {}, parent: null, value: '' }); }
+  constructor(tag) { Object.assign(this, { tag, children: [], listeners: {}, attributes: {}, parent: null, value: '', style: {} }); }
+  replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
   append(...nodes) {
     for (const item of nodes) {
       const node = typeof item === 'string' ? Object.assign(new Element('#text'), { textContent: item }) : item;
@@ -554,7 +555,7 @@ const results = cases.map(([enabled, url, off = [], saved = {}]) => {
   const warnings = [];
   const menu = [];
   const body = new Element('body');
-  const document = { referrer, addEventListener() {}, createElement: tag => new Element(tag), body, documentElement: new Element('html') };
+  const document = { referrer, addEventListener() {}, createElement: tag => new Element(tag), createElementNS: (ns, tag) => new Element(tag), body, documentElement: new Element('html') };
   const location = { href: url, replace: next => { target = next; }, assign: next => { target = next; },
     reload: () => { reloaded = true; } };
   vm.runInNewContext(script, {
@@ -576,7 +577,7 @@ const results = cases.map(([enabled, url, off = [], saved = {}]) => {
       select.value = value;
       select.fire('change');
     }
-    if (action === 'click') nodes().find(node => node.tag === 'button' && node.textContent === name).fire('click');
+    if (action === 'click') nodes().find(node => node.tag === 'button' && (node.textContent === name || node.name === name)).fire('click');
     if (action === 'check') {
       const box = nodes().find(node => node.tag === 'input' && node.name === name);
       box.checked = value;
@@ -595,8 +596,10 @@ const results = cases.map(([enabled, url, off = [], saved = {}]) => {
   // Platform drop-downs left visible by the search box.
   const visible = nodes().filter(node => node.tag === 'select' && !node.parent.hidden && !node.name.startsWith('fallback-'))
     .map(node => node.name);
-  return { target, stored, disabled, fallback: gm.fallback ?? null, tweaks: gm.tweaks ?? null, reloaded, warnings, panel,
-    visible, menu: menu.map(([label]) => label) };
+  const dialog = nodes().find(node => node.attributes.role === 'dialog');
+  const view = dialog ? { className: dialog.className, width: dialog.style.width, logo: nodes().filter(node => node.tag === 'svg').length > 0 } : null;
+  return { target, stored, disabled, fallback: gm.fallback ?? null, tweaks: gm.tweaks ?? null, panelPrefs: gm.panel ?? null,
+    reloaded, warnings, panel, visible, view, menu: menu.map(([label]) => label) };
 });
 process.stdout.write(JSON.stringify(results));
 """
@@ -702,7 +705,7 @@ def test_panel_enables_experimental_viewer_after_warning_and_keeps_one_per_platf
 @needs_node
 def test_panel_cancel_escape_and_defaults():
     pick = [["menu"], ["pick", "reddit", ""]]
-    for close in (["click", "Cancel"], ["click", "\u2715"], ["key", "Escape"]):
+    for close in (["click", "Cancel"], ["click", "close"], ["key", "Escape"]):
         [closed] = run_all_in_one([([], "https://x.com/home")], steps=[*pick, close])
         assert not closed["reloaded"] and closed["panel"] == {} and closed["disabled"] == [] and closed["fallback"] is None
     saved = {"tweaks": ["youtube-shorts"]}
@@ -848,3 +851,25 @@ def test_panel_search_filters_sites_by_name_and_provider():
     assert tweak["visible"] == []
     [cleared] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "you"], ["type", ""]])
     assert len(cleared["visible"]) == len(cleared["panel"]) - len(TWEAK_BOXES) - len(FALLBACK_DEFAULTS)
+
+
+def test_settings_panel_uses_line_icons_not_emoji():
+    code = (ROOT / "scripts" / "settings.js").read_text()
+    assert not re.search(r"\\u\{1F|[\U0001F300-\U0001FAFF]|\\uFE0F", code)
+    names = set(re.findall(r"^    (\w+): \[\[", code, flags=re.M))
+    assert {section["icon"] for section in load_experimental()["settings_sections"]} <= names
+
+
+@needs_node
+def test_panel_layout_toggle_and_size_are_kept_without_save():
+    [opened] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"]])
+    assert opened["view"]["className"] == "panel" and opened["view"]["logo"] and opened["panelPrefs"] is None
+    [compact] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["click", "layout"], ["click", "Cancel"]])
+    assert compact["panelPrefs"]["layout"] == "compact" and not compact["reloaded"]
+    saved = {"panel": {"layout": "compact", "sizes": {"compact": {"width": 500, "height": 640}}}}
+    [restored] = run_all_in_one([([], "https://x.com/home", [], saved)], steps=[["menu"]])
+    assert restored["view"] == {"className": "panel compact", "width": "500px", "logo": True}
+    [back] = run_all_in_one([([], "https://x.com/home", [], saved)], steps=[["menu"], ["click", "layout"]])
+    assert back["view"]["className"] == "panel" and back["view"]["width"] == ""
+    [bad] = run_all_in_one([([], "https://x.com/home", [], {"panel": {"layout": "huge"}})], steps=[["menu"]])
+    assert bad["view"]["className"] == "panel"

@@ -16,6 +16,7 @@ import json
 import re
 import sys
 import tomllib
+import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import cache
@@ -36,6 +37,7 @@ UBO_EXPERIMENTAL_SCRIPTLET = "reroute-web-experimental.js"
 ENGINE = ROOT / "scripts" / "redirect_engine.js"
 HANDOFF = ROOT / "scripts" / "handoff.js"
 SETTINGS = ROOT / "scripts" / "settings.js"
+ICON = ROOT / "assets" / "icon.svg"
 HOMEPAGE = "https://github.com/lucasvhol/reroute-web"
 RAW = "https://raw.githubusercontent.com/lucasvhol/reroute-web/main"
 
@@ -347,6 +349,22 @@ def settings_sections(filter_def: dict) -> list[dict]:
     return [{key: section[key] for key in ("id", "title", "icon", "platforms")} for section in sections]
 
 
+def logo_tree() -> list:
+    """assets/icon.svg as [tag, attributes, children] for the settings panel, which draws it with DOM calls.
+
+    A page's Content Security Policy can block an <img> of the icon; SVG elements built in place cannot be.
+    The <title> is dropped: the panel marks the logo as decorative.
+    """
+    def node(element: ET.Element) -> list:
+        tag = element.tag.rsplit("}", 1)[-1]
+        dropped = {"role", "aria-labelledby", "id"} if tag == "svg" else set()
+        attributes = {k: v for k, v in element.attrib.items() if k not in dropped}
+        children = [node(child) for child in element if child.tag.rsplit("}", 1)[-1] != "title"]
+        return [tag, attributes, children]
+
+    return [node(ET.parse(ICON).getroot())]
+
+
 def tweak_hosts() -> list[str]:
     found = load_experimental().get("tweaks", {}).values()
     return list(dict.fromkeys(host for tweak in found for host in tweak["hosts"]))
@@ -361,7 +379,7 @@ def toggle_rules_code(filter_def: dict) -> str:
     code = SETTINGS.read_text(encoding="utf-8").rstrip("\n")
     for marker, value in (
         ("RULES", rules), ("PLATFORMS", settings_platforms(filter_def)), ("TWEAKS", tweaks()),
-        ("SECTIONS", settings_sections(filter_def)),
+        ("SECTIONS", settings_sections(filter_def)), ("LOGO", logo_tree()),
     ):
         code = code.replace(f"/*{marker}*/[]", json.dumps(value, indent=1, ensure_ascii=False))
     return code

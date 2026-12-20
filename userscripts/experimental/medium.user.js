@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - medium
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.1
+// @version      1.8.2
 // @description  Redirects Medium to Scribe via Fastside. Backups: LibMedium (vern.cc).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
