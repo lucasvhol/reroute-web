@@ -58,7 +58,8 @@ def test_userscripts_match_filter_lists():
 def test_userscript_header(name):
     text = (USERSCRIPTS / f"{name}.user.js").read_text()
     header = text[: text.index("// ==/UserScript==")]
-    assert f"// @name         Reroute Web - {name}\n" in header
+    expected = "ReRoute Web" if name == "all-in-one" else f"Reroute Web - {name}"
+    assert f"// @name         {expected}\n" in header
     assert re.search(r"// @downloadURL .*/userscripts/" + re.escape(name) + r"\.user\.js\n", header)
     assert "// @run-at       document-start\n" in header
     assert "// @noframes\n" in header
@@ -74,7 +75,8 @@ def test_userscript_header(name):
         for host in provider_hosts(next(f for f in load_config()["filters"] if f["name"] == name)):
             assert any(host == m or host.endswith(f".{m}") for m in re.findall(r"// @match        \*://\*\.([^/]+)/\*\n", header)), host
         assert connects and all("/" not in host for host in connects)
-        assert set(connects) >= set(re.findall(r'"https://([^/"]+)/', text))
+        # Tweak replacements ("https://$1youtube.com/...") stay on the site, so they need no @connect.
+        assert set(connects) >= set(re.findall(r'"https://([^/"$]+)/', text))
     else:
         assert grants == ["none"] and not connects
     assert re.search(r"// @match        \*://\*\.[^/]+/\*\n", header)

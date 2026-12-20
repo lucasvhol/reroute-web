@@ -51,9 +51,13 @@
 // A page that the browser comes back to within a few seconds of being redirected away is kept, so a
 // provider that sends the user straight back (as Telegram does for non-channel previews) cannot
 // cause a loop. A page opened from one of its own providers (its referrer) is kept for the same reason.
+//
+// The all-in-one userscript also passes tweaks, which rewrite a page to another page of the same site
+// (a YouTube Short to its normal video page). They apply first, without any check, and the redirect
+// rules then see the rewritten URL.
 (() => {
   'use strict';
-  const RULES = [
+  const SETUP = [
  {
   "select": "^https?://(www\\.|m\\.)?tiktok\\.com/@([\\w.-]+)/(video|photo)/([0-9]+)/?([?#].*)?$",
   "except": [],
@@ -72,7 +76,11 @@
    "https://exporttok.com/tiktok/account/$2"
   ]
  }
-].map(rule => ({
+];
+  const { rules: RULE_DATA, tweaks: TWEAK_DATA = [] } = Array.isArray(SETUP) ? { rules: SETUP } : SETUP;
+  const TWEAKS = TWEAK_DATA.map(tweak => ({ pattern: new RegExp(tweak.pattern), replace: tweak.replace }));
+  const tweak = url => TWEAKS.reduce((current, rule) => current.replace(rule.pattern, rule.replace), url);
+  const RULES = RULE_DATA.map(rule => ({
     select: new RegExp(rule.select, 'i'),
     except: rule.except.map(source => new RegExp(source, 'i')),
     pattern: new RegExp(rule.pattern),
@@ -262,15 +270,23 @@
     });
     decide();
   });
-  // Calls `navigate(target, rest)` with the first alternative that answers and the ones after it,
-  // or `stay()` when none does.
-  const resolveTarget = (href, navigate, stay) => {
-    const urls = alternativesOf(href);
-    if (!urls.length) return stay();
+  // Calls `navigate(target, rest, original)` with the first alternative that answers, the ones after
+  // it and the page to come back to. When none answers, a tweaked page goes to `local(page)`, and an
+  // untweaked one calls `stay()`.
+  const resolveTarget = (href, navigate, stay, local = stay) => {
+    const tweaked = tweak(href);
+    const fallBack = tweaked === href ? stay : () => local(tweaked);
+    const urls = alternativesOf(tweaked);
+    if (!urls.length) return fallBack();
     if (urls.length === 1 || settings.mode === 'direct' || !canProbe) {
-      return isDown(originOf(urls[0])) && settings.mode !== 'direct' ? stay() : navigate(urls[0], urls.slice(1));
+      return isDown(originOf(urls[0])) && settings.mode !== 'direct' ? fallBack() : navigate(urls[0], urls.slice(1), tweaked);
     }
-    firstUp(urls).then(index => (index < 0 ? stay() : navigate(urls[index], urls.slice(index + 1))));
+    firstUp(urls).then(index => (index < 0 ? fallBack() : navigate(urls[index], urls.slice(index + 1), tweaked)));
+  };
+  // Whether a page is tweaked or redirected.
+  const wants = url => {
+    const tweaked = tweak(url);
+    return tweaked !== url || Boolean(transform(tweaked, () => false));
   };
   // ------------------------------------------------------- landing checks
   // Before leaving, the original page and the alternatives still to try are stored under the target
@@ -400,22 +416,23 @@
   };
   // ------------------------------------------------------------ navigation
   // Page load: leave before the page renders.
-  const leave = (target, rest) => {
+  const leave = (target, rest, original = location.href) => {
     markLeaving(location.href);
-    startChain(location.href, target, rest);
+    startChain(original, target, rest);
     location.replace(target);
   };
-  if (transform(location.href, () => false)) {
-    if (!kept(location.href) && !cameBack(location.href) && !fromProvider(location.href)) {
-      resolveTarget(location.href, leave, () => {});
+  const rewrite = target => location.replace(target);
+  if (wants(location.href)) {
+    if (!kept(location.href) && !cameBack(location.href) && !fromProvider(tweak(location.href))) {
+      resolveTarget(location.href, leave, () => {}, rewrite);
       return;
     }
   } else {
     checkLanding();
   }
-  // In-app navigation (X, Instagram, TikTok and Reddit are single-page apps). AdGuard
+  // In-app navigation (X, Instagram, TikTok, Reddit and YouTube are single-page apps). AdGuard
   // only sees page loads, so this goes further than the filter lists on purpose.
-  const check = () => resolveTarget(location.href, leave, () => {});
+  const check = () => resolveTarget(location.href, leave, () => {}, rewrite);
   const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   const navigation = window.navigation || page.navigation;
   const pageHistory = page.history || history;
@@ -429,16 +446,16 @@
         keep = null;
         return;
       }
-      if (!transform(destination, () => false)) return;
+      if (!wants(destination)) return;
       event.preventDefault();
-      resolveTarget(destination, (target, rest) => {
+      resolveTarget(destination, (target, rest, original) => {
         markLeaving(destination);
-        startChain(destination, target, rest);
+        startChain(original, target, rest);
         location.assign(target);
       }, () => {
         keep = destination;
         location.assign(destination);
-      });
+      }, target => location.assign(target));
     });
     navigation.addEventListener('navigatesuccess', check);
   } else {

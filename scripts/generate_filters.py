@@ -314,14 +314,43 @@ def settings_platforms(filter_def: dict) -> list[dict]:
     ]
 
 
+def tweaks() -> list[dict]:
+    """Same-site rewrites from experimental.toml's [tweaks], for the all-in-one settings panel (off by default)."""
+    found = []
+    for tweak_id, tweak in load_experimental().get("tweaks", {}).items():
+        assert tweak["platform"] in platforms(), f"tweak {tweak_id}: unknown platform {tweak['platform']}"
+        rules = []
+        for host in tweak["hosts"]:
+            pattern = tweak["pattern"].replace("<host>", re.escape(host))
+            assert pattern.startswith("^http") and pattern.endswith("$"), f"tweak {tweak_id}: anchor the pattern"
+            # Same site only: the replacement's host may keep a captured subdomain ("$1youtube.com").
+            target = re.match(r"https://(?:\$\d)?([^/]+)/", tweak["replacement"]).group(1)
+            assert target == host or target.endswith(f".{host}"), f"tweak {tweak_id} leaves {host}"
+            rules.append({"pattern": pattern, "replace": tweak["replacement"]})
+        found.append({
+            "id": tweak_id,
+            "platform": tweak["platform"],
+            "title": platforms()[tweak["platform"]]["title"],
+            "name": tweak["name"],
+            "description": tweak.get("description", ""),
+            "rules": rules,
+        })
+    return found
+
+
+def tweak_hosts() -> list[str]:
+    found = load_experimental().get("tweaks", {}).values()
+    return list(dict.fromkeys(host for tweak in found for host in tweak["hosts"]))
+
+
 def toggle_rules_code(filter_def: dict) -> str:
-    """JS expression for the engine's rule list: every candidate rule, filtered by the panel's settings."""
+    """JS expression for the engine's setup: every candidate rule and tweak, filtered by the panel's settings."""
     parts = with_toggles(filter_def)["parts"]
     tagged = [(rule, f"{p}:{v}") for p, v in parts for rule in build_rules(p, v)]
     tagged.sort(key=lambda item: next(item[0].lines()))
     rules = [{**script_rule(rule), "group": group} for rule, group in tagged]
     code = SETTINGS.read_text(encoding="utf-8").rstrip("\n")
-    for marker, value in (("RULES", rules), ("PLATFORMS", settings_platforms(filter_def))):
+    for marker, value in (("RULES", rules), ("PLATFORMS", settings_platforms(filter_def)), ("TWEAKS", tweaks())):
         code = code.replace(f"/*{marker}*/[]", json.dumps(value, indent=1, ensure_ascii=False))
     return code
 
@@ -375,12 +404,15 @@ def menu_match_patterns(filter_def: dict) -> list[str]:
     checks whether the page it landed on is an error page.
     """
     covered = script_hosts(filter_def)
+    if has_toggles(filter_def):
+        covered = [*covered, *(h for h in tweak_hosts() if h not in covered)]
     extra = [
         host.removeprefix("www.")
         for host in provider_hosts(filter_def)
         if not any(host == c or host.endswith(f".{c}") for c in covered)
     ]
-    return [*match_patterns(filter_def), *(f"*://*.{host}/*" for host in dict.fromkeys(extra))]
+    own = [f"*://*.{host}/*" for host in covered]
+    return [*own, *(f"*://*.{host}/*" for host in dict.fromkeys(extra))]
 
 
 def match_patterns(filter_def: dict) -> list[str]:
@@ -410,12 +442,16 @@ def render_userscript(filter_def: dict) -> str:
     if toggles:
         grants = [g for g in grants if g != "none"]
         grants += [g for g in ("GM_getValue", "GM_setValue", "GM_registerMenuCommand") if g not in grants]
-    extra = " Choose providers and experimental viewers in Reroute Web settings (userscript menu)." if toggles else ""
+    extra = (
+        " Choose providers, experimental viewers and site tweaks in Reroute Web settings (userscript menu)."
+        if toggles
+        else ""
+    )
     # With fallbacks the script also runs on provider pages, to move on from one that shows an error.
     patterns = menu_match_patterns(every) if toggles or fallbacks else match_patterns(every)
     header = [
         "// ==UserScript==",
-        f"// @name         {title(filter_def)}",
+        f"// @name         {filter_def.get('userscript_name', title(filter_def))}",
         # Kept from the old repository name: managers identify installed scripts by name and namespace.
         "// @namespace    https://github.com/lucasvhol/adguard-access-redirector",
         "// @author       lucasvhol",

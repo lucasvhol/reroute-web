@@ -8,7 +8,11 @@ const LISTS = JSON.parse("{\"twitter\":[{\"select\":\"^https?://(www\\\\.|mobile
 if (!Object.prototype.hasOwnProperty.call(LISTS, name)) return;
 (() => {
   'use strict';
-  const RULES = LISTS[name].map(rule => ({
+  const SETUP = LISTS[name];
+  const { rules: RULE_DATA, tweaks: TWEAK_DATA = [] } = Array.isArray(SETUP) ? { rules: SETUP } : SETUP;
+  const TWEAKS = TWEAK_DATA.map(tweak => ({ pattern: new RegExp(tweak.pattern), replace: tweak.replace }));
+  const tweak = url => TWEAKS.reduce((current, rule) => current.replace(rule.pattern, rule.replace), url);
+  const RULES = RULE_DATA.map(rule => ({
     select: new RegExp(rule.select, 'i'),
     except: rule.except.map(source => new RegExp(source, 'i')),
     pattern: new RegExp(rule.pattern),
@@ -178,13 +182,19 @@ if (!Object.prototype.hasOwnProperty.call(LISTS, name)) return;
     });
     decide();
   });
-  const resolveTarget = (href, navigate, stay) => {
-    const urls = alternativesOf(href);
-    if (!urls.length) return stay();
+  const resolveTarget = (href, navigate, stay, local = stay) => {
+    const tweaked = tweak(href);
+    const fallBack = tweaked === href ? stay : () => local(tweaked);
+    const urls = alternativesOf(tweaked);
+    if (!urls.length) return fallBack();
     if (urls.length === 1 || settings.mode === 'direct' || !canProbe) {
-      return isDown(originOf(urls[0])) && settings.mode !== 'direct' ? stay() : navigate(urls[0], urls.slice(1));
+      return isDown(originOf(urls[0])) && settings.mode !== 'direct' ? fallBack() : navigate(urls[0], urls.slice(1), tweaked);
     }
-    firstUp(urls).then(index => (index < 0 ? stay() : navigate(urls[index], urls.slice(index + 1))));
+    firstUp(urls).then(index => (index < 0 ? fallBack() : navigate(urls[index], urls.slice(index + 1), tweaked)));
+  };
+  const wants = url => {
+    const tweaked = tweak(url);
+    return tweaked !== url || Boolean(transform(tweaked, () => false));
   };
   const follow = shared && settings.mode !== 'direct';
   const chains = () => {
@@ -297,20 +307,21 @@ if (!Object.prototype.hasOwnProperty.call(LISTS, name)) return;
       && !rule.except.some(exception => exception.test(url))
       && rule.replace.some(candidate => originOf(candidate) === referrer));
   };
-  const leave = (target, rest) => {
+  const leave = (target, rest, original = location.href) => {
     markLeaving(location.href);
-    startChain(location.href, target, rest);
+    startChain(original, target, rest);
     location.replace(target);
   };
-  if (transform(location.href, () => false)) {
-    if (!kept(location.href) && !cameBack(location.href) && !fromProvider(location.href)) {
-      resolveTarget(location.href, leave, () => {});
+  const rewrite = target => location.replace(target);
+  if (wants(location.href)) {
+    if (!kept(location.href) && !cameBack(location.href) && !fromProvider(tweak(location.href))) {
+      resolveTarget(location.href, leave, () => {}, rewrite);
       return;
     }
   } else {
     checkLanding();
   }
-  const check = () => resolveTarget(location.href, leave, () => {});
+  const check = () => resolveTarget(location.href, leave, () => {}, rewrite);
   const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   const navigation = window.navigation || page.navigation;
   const pageHistory = page.history || history;
@@ -323,16 +334,16 @@ if (!Object.prototype.hasOwnProperty.call(LISTS, name)) return;
         keep = null;
         return;
       }
-      if (!transform(destination, () => false)) return;
+      if (!wants(destination)) return;
       event.preventDefault();
-      resolveTarget(destination, (target, rest) => {
+      resolveTarget(destination, (target, rest, original) => {
         markLeaving(destination);
-        startChain(destination, target, rest);
+        startChain(original, target, rest);
         location.assign(target);
       }, () => {
         keep = destination;
         location.assign(destination);
-      });
+      }, target => location.assign(target));
     });
     navigation.addEventListener('navigatesuccess', check);
   } else {
