@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         Reroute Web - all-in-one
+// @name         ReRoute Web
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
 // @version      1.6.0.10700
