@@ -338,6 +338,15 @@ def tweaks() -> list[dict]:
     return found
 
 
+def settings_sections(filter_def: dict) -> list[dict]:
+    """Sidebar sections of the settings panel: each groups platforms by type (social, media, reading)."""
+    sections = load_experimental()["settings_sections"]
+    listed = [p for section in sections for p in section["platforms"]]
+    shown = [row["id"] for row in settings_platforms(filter_def)]
+    assert sorted(listed) == sorted(shown), f"settings_sections must list each panel platform once: {listed} vs {shown}"
+    return [{key: section[key] for key in ("id", "title", "icon", "platforms")} for section in sections]
+
+
 def tweak_hosts() -> list[str]:
     found = load_experimental().get("tweaks", {}).values()
     return list(dict.fromkeys(host for tweak in found for host in tweak["hosts"]))
@@ -350,7 +359,10 @@ def toggle_rules_code(filter_def: dict) -> str:
     tagged.sort(key=lambda item: next(item[0].lines()))
     rules = [{**script_rule(rule), "group": group} for rule, group in tagged]
     code = SETTINGS.read_text(encoding="utf-8").rstrip("\n")
-    for marker, value in (("RULES", rules), ("PLATFORMS", settings_platforms(filter_def)), ("TWEAKS", tweaks())):
+    for marker, value in (
+        ("RULES", rules), ("PLATFORMS", settings_platforms(filter_def)), ("TWEAKS", tweaks()),
+        ("SECTIONS", settings_sections(filter_def)),
+    ):
         code = code.replace(f"/*{marker}*/[]", json.dumps(value, indent=1, ensure_ascii=False))
     return code
 

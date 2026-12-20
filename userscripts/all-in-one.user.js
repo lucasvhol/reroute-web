@@ -2,7 +2,7 @@
 // @name         ReRoute Web
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.0.10800
+// @version      1.6.0.10801
 // @description  Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok; Reddit to Old Reddit; News articles to archive.today (.is). Backups: XCancel, nitter.net, Nitter via Fastside, KittyGram via Fastside, ProxiTok via Fastside, archive.today (.ph), archive.today (.li), archive.today (.md). Choose providers, experimental viewers and site tweaks in Reroute Web settings (userscript menu).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -209,8 +209,9 @@
   // Settings of the all-in-one userscript. Every rule carries its "platform:provider" group, and each
   // platform redirects to at most one group: its stable provider (on by default), an experimental
   // viewer (off by default, enabled after a warning) or nothing. Tweaks rewrite a page to another page
-  // of the same site and are all off by default. One userscript menu entry opens a small in-page panel
-  // with three tabs: Sites (a searchable drop-down per platform), Tweaks (checkboxes) and Fallback.
+  // of the same site and are all off by default. One userscript menu entry opens a centered in-page panel:
+  // a search box on top, a sidebar with the site sections (social, media, reading), Tweaks (switches) and
+  // Fallback, and the chosen section's rows on the right.
   // Choices are kept in the manager's storage, so they apply on every site after the page reloads.
   //
   // Storage keys (unchanged from the earlier menus, so existing choices carry over):
@@ -2756,6 +2757,49 @@
   ]
  }
 ];
+  const SECTIONS = [
+ {
+  "id": "social",
+  "title": "Social",
+  "icon": "💬",
+  "platforms": [
+   "twitter",
+   "instagram",
+   "tiktok",
+   "reddit",
+   "facebook",
+   "bluesky",
+   "tumblr",
+   "pinterest",
+   "telegram"
+  ]
+ },
+ {
+  "id": "media",
+  "title": "Video & images",
+  "icon": "▶️",
+  "platforms": [
+   "youtube",
+   "twitch",
+   "imgur",
+   "pixiv",
+   "tenor"
+  ]
+ },
+ {
+  "id": "reading",
+  "title": "Reading",
+  "icon": "📖",
+  "platforms": [
+   "articles",
+   "medium",
+   "quora",
+   "fandom",
+   "genius",
+   "goodreads"
+  ]
+ }
+];
   const KEY = 'experimental';
   const OFF = 'disabled';
   const TWEAK_KEY = 'tweaks';
@@ -2823,51 +2867,72 @@
 
   const CSS = `
     :host { all: initial; }
-    .backdrop { position: fixed; inset: 0; z-index: 2147483647; background: rgba(0, 0, 0, .35);
-      display: flex; align-items: flex-start; justify-content: flex-end; padding: 16px; box-sizing: border-box;
-      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: light dark; }
-    .panel { --bg: #fff; --fg: #1f2328; --muted: #656d76; --line: #d0d7de; --soft: #f6f8fa; --accent: #0969da;
-      --warn: #9a6700; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, .3); width: 390px; max-width: 100%; height: min(560px, calc(100vh - 32px));
-      display: flex; flex-direction: column; overflow: hidden; }
+    .backdrop { position: fixed; inset: 0; z-index: 2147483647; background: rgba(0, 0, 0, .45);
+      display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
+      font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: light dark; }
+    .panel { --bg: #fff; --side: #f6f8fa; --fg: #1f2328; --muted: #656d76; --line: #d8dee4; --hover: #eaeef2;
+      --accent: #0969da; --warn: #9a6700; --knob: #fff; --track: #c8d1da;
+      background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .35); width: min(780px, 100%); box-sizing: border-box;
+      height: min(580px, calc(100vh - 32px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr); overflow: hidden; }
     @media (prefers-color-scheme: dark) {
-      .panel { --bg: #1c2128; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --soft: #262c36; --accent: #4493f8;
-        --warn: #d29922; }
+      .panel { --bg: #1c1d21; --side: #18191c; --fg: #e8e8ea; --muted: #9a9ba1; --line: #303136; --hover: #2a2b30;
+        --accent: #4493f8; --warn: #d29922; --knob: #fff; --track: #44464d; }
     }
-    header, footer { display: flex; align-items: center; gap: 8px; padding: 10px 14px; }
-    header strong { flex: 1; font-size: 14px; }
-    footer { border-top: 1px solid var(--line); justify-content: flex-end; }
-    footer .reset { margin-right: auto; }
-    [role="tablist"] { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); }
-    [role="tab"] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 10px;
-      color: var(--muted); }
-    [role="tab"][aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
-    .count { font-weight: 400; color: var(--muted); margin-left: 4px; }
-    .body { flex: 1; overflow-y: auto; padding: 4px 14px 12px; }
-    .body[hidden] { display: none; }
-    input[type="search"] { box-sizing: border-box; width: 100%; margin: 8px 0 2px; font: inherit; color: inherit;
-      background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
-    h2, summary { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
-      color: var(--muted); margin: 12px 0 2px; }
-    summary { cursor: pointer; }
-    label.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 0; }
-    label.row[hidden] { display: none; }
-    select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
-      padding: 3px 6px; width: 200px; }
+    header { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--line); }
+    header strong { font-size: 17px; white-space: nowrap; }
+    header strong span { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+    input[type="search"] { flex: 1; min-width: 0; box-sizing: border-box; font: inherit; color: inherit;
+      background: var(--side); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; }
+    .main { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: 0; }
+    nav { background: var(--side); border-right: 1px solid var(--line); padding: 10px 8px; overflow-y: auto; }
+    nav button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0;
+      border-radius: 8px; padding: 8px 10px; margin-bottom: 2px; font-size: 14px; }
+    nav button:hover { background: var(--hover); }
+    nav button[aria-current="true"] { background: var(--hover); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+    nav .label { flex: 1; }
+    nav .count { color: var(--muted); font-size: 12px; font-weight: 400; }
+    .content { overflow-y: auto; padding: 4px 24px 16px; }
+    section[hidden], .row[hidden], .empty[hidden] { display: none; }
+    h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+      margin: 18px 0 4px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0;
+      border-bottom: 1px solid var(--line); cursor: default; }
+    .row:last-of-type { border-bottom: 0; }
+    .text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+    .searching section > p { display: none; }
+    .text small, p { color: var(--muted); font-size: 12px; }
+    p { margin: 14px 0 0; }
+    .empty { text-align: center; margin-top: 40px; }
+    select { font: inherit; font-size: 13px; color: inherit; background: var(--bg); border: 1px solid var(--line);
+      border-radius: 8px; padding: 5px 8px; width: 230px; flex: none; }
     select.experimental { border-color: var(--warn); }
     select.off { color: var(--muted); }
-    label.tweak { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 6px 0; cursor: pointer; }
-    label.tweak input { margin: 2px 0 0; }
-    label.tweak small, p { color: var(--muted); font-size: 12px; }
-    label.tweak small { grid-column: 2; }
-    p { margin: 10px 0 0; }
-    .empty { text-align: center; margin-top: 24px; }
-    button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px;
-      padding: 4px 10px; cursor: pointer; }
+    .switch { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 22px; margin: 0;
+      border-radius: 999px; background: var(--track); position: relative; cursor: pointer; transition: background .15s; }
+    .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--knob); transition: transform .15s; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+    .switch:checked { background: var(--accent); }
+    .switch:checked::after { transform: translateX(18px); }
+    label.row { cursor: pointer; }
+    footer { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+    footer .reset { margin-right: auto; }
+    button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px;
+      padding: 6px 12px; cursor: pointer; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.close, button.reset { border: 0; padding: 2px 6px; color: var(--muted); }
-    button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
-      outline: 2px solid var(--accent); outline-offset: 1px; }
+    button.close, button.reset { border: 0; color: var(--muted); }
+    button.close { font-size: 18px; padding: 2px 8px; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    @media (max-width: 620px) {
+      .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+      header { gap: 8px; padding: 10px; }
+      nav { display: flex; gap: 4px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 6px; }
+      nav button { width: auto; white-space: nowrap; margin: 0; }
+      header strong span { display: none; }
+      select { width: 46%; }
+      .content { padding: 4px 14px 12px; }
+    }
   `;
 
   // Built with DOM calls only: pages such as X and YouTube enforce Trusted Types, which reject innerHTML.
@@ -2899,6 +2964,14 @@
     host = null;
   };
 
+  // A row: name (and an optional note) on the left, its control on the right. `words` feed the search box.
+  const settingRow = (tag, title, note, control, words) => {
+    const row = h(tag, { className: 'row' },
+      h('span', { className: 'text' }, h('span', { textContent: title }), ...(note ? [h('small', { textContent: note })] : [])),
+      control);
+    return { row, words: [title, note, ...words].join(' ').toLowerCase() };
+  };
+
   const open = () => {
     if (host) return;
     const picked = new Map(choices);
@@ -2906,18 +2979,16 @@
     const options = { ...fallback };
     const refreshers = [];
     const refresh = () => refreshers.forEach(fn => fn());
+    const searchable = [];
+    const byId = new Map(PLATFORMS.map(platform => [platform.id, platform]));
+    const onCount = list => list.filter(platform => picked.get(platform.id)).length;
 
-    // ----------------------------------------------------------------- Sites
-    const rows = [];
-    const row = platform => {
+    // ----------------------------------------------------------------- sites
+    const siteRow = platform => {
       const select = h('select', { name: platform.id, title: `${platform.title} redirect` },
         h('option', { value: '', textContent: 'Off' }),
         ...(platform.stable ? [h('option', { value: platform.stable.group, textContent: platform.stable.name })] : []),
         ...platform.experimental.map(viewer => h('option', { value: viewer.group, textContent: `${viewer.name} \u26a0` })));
-      const show = () => {
-        select.value = picked.get(platform.id);
-        select.className = viewers(platform).includes(select.value) ? 'experimental' : select.value ? '' : 'off';
-      };
       select.addEventListener('change', () => {
         const viewer = platform.experimental.find(candidate => candidate.group === select.value);
         if (!viewer || select.value === picked.get(platform.id) || confirm(warning(platform, viewer))) {
@@ -2925,47 +2996,29 @@
         }
         refresh();
       });
-      refreshers.push(show);
-      const label = h('label', { className: 'row' }, h('span', { textContent: platform.title }), select);
-      // Searched by the platform's name and every provider it offers.
-      const words = [platform.title, platform.stable ? platform.stable.name : '', ...platform.experimental.map(v => v.name)]
-        .join(' ').toLowerCase();
-      rows.push({ platform, label, select, words });
-      return label;
+      refreshers.push(() => {
+        select.value = picked.get(platform.id);
+        select.className = viewers(platform).includes(select.value) ? 'experimental' : select.value ? '' : 'off';
+      });
+      const item = settingRow('div', platform.title, platform.stable ? '' : 'Experimental only', select,
+        [platform.stable ? platform.stable.name : '', ...platform.experimental.map(viewer => viewer.name)]);
+      searchable.push(item);
+      return item.row;
     };
-    const stable = PLATFORMS.filter(platform => platform.stable);
-    const extra = PLATFORMS.filter(platform => !platform.stable);
-    const onCount = list => list.filter(platform => picked.get(platform.id)).length;
-    const stableHeading = h('h2', {});
-    const extraSummary = h('summary', {});
-    // Experimental-only platforms start folded, unless one of them is on.
-    const more = h('details', { open: onCount(extra) > 0 }, extraSummary, ...extra.map(row));
-    const noMatch = h('p', { className: 'empty', textContent: 'No site matches.', hidden: true });
-    const search = h('input', { type: 'search', name: 'search', placeholder: 'Find a site or provider\u2026',
-      'aria-label': 'Find a site or provider', autocomplete: 'off' });
-    search.addEventListener('input', () => {
-      const query = search.value.trim().toLowerCase();
-      let shown = 0;
-      for (const { label, words } of rows) {
-        label.hidden = Boolean(query) && !words.includes(query);
-        if (!label.hidden) shown += 1;
-      }
-      if (query && rows.some(({ platform, label }) => !platform.stable && !label.hidden)) more.open = true;
-      stableHeading.hidden = !rows.some(({ platform, label }) => platform.stable && !label.hidden);
-      more.hidden = !rows.some(({ platform, label }) => !platform.stable && !label.hidden);
-      noMatch.hidden = shown > 0;
+    const pages = SECTIONS.map(section => {
+      const list = section.platforms.map(id => byId.get(id)).filter(Boolean);
+      return {
+        id: section.id, title: section.title, icon: section.icon,
+        count: () => String(onCount(list)),
+        content: [...list.map(siteRow),
+          h('p', { textContent: '\u26a0 marks experimental viewers: they can break without notice and replace the main '
+            + 'provider of their site.' })],
+      };
     });
-    refreshers.push(() => {
-      stableHeading.textContent = `Main sites \u00b7 ${onCount(stable)} of ${stable.length} on`;
-      extraSummary.textContent = `More sites (experimental) \u00b7 ${onCount(extra)} of ${extra.length} on`;
-    });
-    const sites = h('div', {}, search, stableHeading, ...stable.map(row), ...(extra.length ? [more] : []), noMatch,
-      h('p', { textContent: '\u26a0 Experimental viewers can break without notice and replace the main provider '
-        + 'of their site.' }));
 
-    // ---------------------------------------------------------------- Tweaks
+    // ---------------------------------------------------------------- tweaks
     const tweakRow = tweak => {
-      const box = h('input', { type: 'checkbox', name: `tweak-${tweak.id}` });
+      const box = h('input', { type: 'checkbox', className: 'switch', name: `tweak-${tweak.id}`, role: 'switch' });
       box.addEventListener('change', () => {
         if (box.checked) tweaks.add(tweak.id);
         else tweaks.delete(tweak.id);
@@ -2974,20 +3027,24 @@
       refreshers.push(() => {
         box.checked = tweaks.has(tweak.id);
       });
-      return h('label', { className: 'tweak' }, box, h('span', { textContent: tweak.name }),
-        h('small', { textContent: tweak.description }));
+      const item = settingRow('label', tweak.name, tweak.description, box, [tweak.title, 'tweak']);
+      searchable.push(item);
+      return item.row;
     };
-    const tweakGroups = [...new Set(TWEAKS.map(tweak => tweak.title))];
-    const tweakPage = h('div', {},
-      ...tweakGroups.flatMap(title => [h('h2', { textContent: title }),
-        ...TWEAKS.filter(tweak => tweak.title === title).map(tweakRow)]),
-      h('p', { textContent: TWEAKS.length
-        ? 'Tweaks change pages within the site itself. They apply before the redirects, so with a redirect on '
-          + 'they shape the page you land on.'
-        : 'No tweaks yet.' }));
+    const tweakTitles = [...new Set(TWEAKS.map(tweak => tweak.title))];
+    pages.push({
+      id: 'tweaks', title: 'Tweaks', icon: '\u{1F6E0}\uFE0F',
+      count: () => (tweaks.size ? String(tweaks.size) : ''),
+      content: [
+        ...tweakTitles.flatMap(title => [h('h2', { textContent: title }),
+          ...TWEAKS.filter(tweak => tweak.title === title).map(tweakRow)]),
+        h('p', { textContent: TWEAKS.length
+          ? 'Tweaks change pages within the site itself. They apply before the redirects.'
+          : 'No tweaks yet.' })],
+    });
 
-    // -------------------------------------------------------------- Fallback
-    const option = (name, title, values) => {
+    // -------------------------------------------------------------- fallback
+    const option = (name, title, note, values) => {
       const select = h('select', { name: `fallback-${name}`, title },
         ...values.map(([value, text]) => h('option', { value, textContent: text })));
       select.addEventListener('change', () => {
@@ -2996,53 +3053,67 @@
       refreshers.push(() => {
         select.value = options[name];
       });
-      return h('label', { className: 'row' }, h('span', { textContent: title }), select);
+      const item = settingRow('div', title, note, select, ['fallback', 'down', ...values.map(([, text]) => text)]);
+      searchable.push(item);
+      return item.row;
     };
-    const fallbackPage = h('div', {},
-      h('h2', { textContent: 'When an alternative is down' }),
-      option('mode', 'Fallback', MODES),
-      option('timeout', 'Wait for an answer', TIMEOUTS),
-      h('p', { textContent: 'Before leaving a page, every alternative is checked at once and the first one in order '
-        + 'that answers wins. When a page fails after the redirect, the next alternative is tried and, after the '
-        + 'last one, the original page.' }));
+    pages.push({
+      id: 'fallback', title: 'Fallback', icon: '\u{1F501}', count: () => '',
+      content: [
+        option('mode', 'When an alternative is down', 'What to try before going back to the original page', MODES),
+        option('timeout', 'Wait for an answer', 'How long each alternative may take to answer', TIMEOUTS),
+        h('p', { textContent: 'Before leaving a page, every alternative is checked at once and the first one in order '
+          + 'that answers wins. When a page fails after the redirect, the next alternative is tried and, after the '
+          + 'last one, the original page.' })],
+    });
 
-    // ------------------------------------------------------------------ Tabs
-    const pages = [['sites', 'Sites', sites], ['tweaks', 'Tweaks', tweakPage], ['fallback', 'Fallback', fallbackPage]];
-    const tabs = [];
-    const showTab = index => {
-      tabs.forEach(({ tab, body }, i) => {
-        tab.setAttribute('aria-selected', String(i === index));
-        tab.tabIndex = i === index ? 0 : -1;
-        body.hidden = i !== index;
-      });
-    };
-    const tabList = h('div', { role: 'tablist', 'aria-label': 'Settings sections' });
-    pages.forEach(([id, title, content], index) => {
+    // ------------------------------------------------- sidebar and sections
+    let current = 0;
+    const nav = h('nav', { 'aria-label': 'Settings sections' });
+    const sections = pages.map((page, index) => {
+      const heading = h('h2', { textContent: page.title });
+      const section = h('section', { 'aria-label': page.title }, heading, ...page.content);
       const count = h('span', { className: 'count' });
-      const tab = h('button', { role: 'tab', id: `tab-${id}`, 'aria-controls': `page-${id}`, onclick: () => showTab(index) },
-        title, count);
-      const body = h('div', { className: 'body', role: 'tabpanel', id: `page-${id}`, 'aria-labelledby': `tab-${id}` }, content);
-      tab.title = title;
-      tabs.push({ tab, body });
-      tabList.append(tab);
-      if (id === 'sites') refreshers.push(() => { count.textContent = String(onCount(PLATFORMS)); });
-      if (id === 'tweaks') refreshers.push(() => { count.textContent = tweaks.size ? String(tweaks.size) : ''; });
+      const button = h('button', { onclick: () => show(index) },
+        h('span', { textContent: page.icon }), h('span', { className: 'label', textContent: page.title }), count);
+      refreshers.push(() => {
+        count.textContent = page.count();
+      });
+      nav.append(button);
+      return { section, button };
     });
-    tabList.addEventListener('keydown', event => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-      if (!step) return;
-      const current = tabs.findIndex(({ tab }) => tab.tabIndex === 0);
-      const next = (current + step + tabs.length) % tabs.length;
-      showTab(next);
-      tabs[next].tab.focus();
-    });
+    const empty = h('p', { className: 'empty', textContent: 'No setting matches.', hidden: true });
+    const content = h('div', { className: 'content' }, ...sections.map(({ section }) => section), empty);
+    const search = h('input', { type: 'search', name: 'search', placeholder: 'Search settings',
+      'aria-label': 'Search settings', autocomplete: 'off' });
+    // Without a query one section shows; with one, every matching row of every section does.
+    const filter = () => {
+      const query = search.value.trim().toLowerCase();
+      for (const { row, words } of searchable) row.hidden = Boolean(query) && !words.includes(query);
+      let shown = 0;
+      sections.forEach(({ section, button }, index) => {
+        const hits = [...section.children].some(node => node.className === 'row' && !node.hidden);
+        section.hidden = query ? !hits : index !== current;
+        if (!section.hidden) shown += 1;
+        button.setAttribute('aria-current', String(!query && index === current));
+      });
+      empty.hidden = shown > 0;
+      content.className = query ? 'content searching' : 'content';
+    };
+    const show = index => {
+      current = index;
+      search.value = '';
+      filter();
+      content.scrollTop = 0;
+    };
+    search.addEventListener('input', filter);
 
-    const panel = h('section', { className: 'panel', role: 'dialog', 'aria-label': 'Reroute Web settings' },
+    const panel = h('div', { className: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Reroute Web settings' },
       h('header', {},
-        h('strong', { textContent: 'Reroute Web' }),
-        h('button', { className: 'close', title: 'Close', textContent: '\u2715', onclick: close })),
-      tabList,
-      ...tabs.map(({ body }) => body),
+        h('strong', { textContent: 'Reroute Web' }, h('span', { textContent: 'settings' })),
+        search,
+        h('button', { className: 'close', title: 'Close (Esc)', textContent: '\u2715', onclick: close })),
+      h('div', { className: 'main' }, nav, content),
       h('footer', {},
         h('button', { className: 'reset', title: 'Main sites on, everything else off', textContent: 'Defaults',
           onclick: () => {
@@ -3059,8 +3130,8 @@
     backdrop.addEventListener('keydown', event => {
       if (event.key === 'Escape') close();
     });
-    showTab(0);
     refresh();
+    show(0);
     host = h('div', { id: 'reroute-web-settings' });
     const root = host.attachShadow({ mode: 'open' });
     style(root);

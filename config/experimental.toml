@@ -18,7 +18,7 @@
 #
 # Every provider here comes from https://fmhy.net/social-media-tools. See README "Experimental".
 
-version = "1.8.0"
+version = "1.8.1"
 
 # --------------------------------------------------------------------------- X
 # TwStalker mirrors X's paths (/user, /user/status/ID); checked on a live profile page.
@@ -440,6 +440,27 @@ routes.shorts = 'https://invidious.tiekoetter.com/watch?v=$3'
 routes.short_link = 'https://invidious.tiekoetter.com/watch?v=$2'
 routes.channel = 'https://invidious.tiekoetter.com/$2'
 routes.playlist = 'https://invidious.tiekoetter.com/playlist?list=$3'
+
+# ---------------------------------------------------------------------- Settings panel
+# Sidebar sections of the all-in-one userscript's settings panel, in order. Every platform the panel
+# shows must be in exactly one section; within a section, platforms keep this order.
+[[settings_sections]]
+id = "social"
+title = "Social"
+icon = "\U0001F4AC"
+platforms = ["twitter", "instagram", "tiktok", "reddit", "facebook", "bluesky", "tumblr", "pinterest", "telegram"]
+
+[[settings_sections]]
+id = "media"
+title = "Video & images"
+icon = "\u25B6\uFE0F"
+platforms = ["youtube", "twitch", "imgur", "pixiv", "tenor"]
+
+[[settings_sections]]
+id = "reading"
+title = "Reading"
+icon = "\U0001F4D6"
+platforms = ["articles", "medium", "quora", "fandom", "genius", "goodreads"]
 
 # ---------------------------------------------------------------------- YouTube tweaks
 # Tweaks rewrite a page to another page of the same site. They only ship in the all-in-one userscript,
