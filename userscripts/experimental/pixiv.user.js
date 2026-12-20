@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - pixiv
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.2
+// @version      1.8.3
 // @description  Redirects Pixiv to PixivFE via Fastside. Backups: PixivFE (exozy.me).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -179,6 +179,9 @@
       blockedByPolicy.add(originOf(event.blockedURI));
     }, true);
   }
+  // Resolves true (up), false (down) or 'slow' (no answer in time). A slow provider is not cached as
+  // down: busy instances such as Xitter often answer a moment later.
+  const downStatus = status => status >= 500 || [404, 410, 429, 451].includes(status);
   const probe = url => new Promise(resolve => {
     let settled = false;
     const done = up => {
@@ -187,23 +190,26 @@
       clearTimeout(timer);
       resolve(up);
     };
-    const timer = setTimeout(() => done(false), settings.timeout);
+    const timer = setTimeout(() => done('slow'), settings.timeout);
     if (gmRequest) {
       gmRequest({
         method: 'HEAD',
         url,
         anonymous: true,
         timeout: settings.timeout,
-        onload: response => done(response.status > 0 && response.status < 500 && response.status !== 429),
+        onload: response => done(response.status > 0 && !downStatus(response.status)),
         onerror: () => done(false),
-        ontimeout: () => done(false),
+        ontimeout: () => done('slow'),
       });
       return;
     }
     const controller = new AbortController();
     setTimeout(() => controller.abort(), settings.timeout);
     fetch(url, { method: 'HEAD', mode: 'no-cors', credentials: 'omit', cache: 'no-store', signal: controller.signal })
-      .then(() => done(true), () => setTimeout(() => done(blockedByPolicy.has(originOf(url))), 50));
+      .then(() => done(true), () => setTimeout(() => {
+        if (controller.signal.aborted) done('slow');
+        else done(blockedByPolicy.has(originOf(url)));
+      }, 50));
   });
   const canProbe = Boolean(gmRequest) || canFetch;
   // ---------------------------------------------------------- alternatives
@@ -223,6 +229,8 @@
   };
   // Resolves with the index of the first alternative whose provider answers, or -1. Every unknown
   // provider is checked at the same time, and the answer comes as soon as the ones before it failed.
+  // When none answers in time but some were only slow, the first slow one is used: the landing check
+  // moves on from it if it really is broken.
   const firstUp = urls => new Promise(resolve => {
     const state = urls.map(url => {
       const origin = originOf(url);
@@ -234,13 +242,13 @@
       if (finished) return;
       for (let i = 0; i < state.length; i++) {
         if (state[i] === null) return;
-        if (state[i]) {
+        if (state[i] === true) {
           finished = true;
           return resolve(i);
         }
       }
       finished = true;
-      resolve(-1);
+      resolve(state.indexOf('slow'));
     };
     // Alternatives after the first one known to be up are never needed.
     const needed = state.indexOf(true) < 0 ? state.length : state.indexOf(true);
@@ -250,7 +258,7 @@
       const origin = originOf(urls[i]);
       if (!pending.has(origin)) {
         pending.set(origin, probe(`${origin}/`).then(up => {
-          remember(origin, up);
+          if (typeof up === 'boolean') remember(origin, up);
           return up;
         }));
       }
@@ -316,6 +324,7 @@
     'server error', 'internal error', 'try again later', 'too many requests', 'rate.?limit', 'bad gateway',
     'service unavailable', 'gateway time.?out', 'temporarily unavailable', 'something went wrong',
     'page not found', 'not found', 'instance (?:is )?(?:down|unavailable)', 'error 5\\d\\d',
+    'service (?:is )?(?:suspended|discontinued|shut ?down)', 'unavailable for legal reasons',
   ].join('|'), 'i');
   const statusOf = () => {
     try {
@@ -325,7 +334,7 @@
       return 0;
     }
   };
-  const failedStatus = status => status >= 500 || status === 429 || status === 404 || status === 410;
+  const failedStatus = downStatus;
   const looksBroken = () => {
     if (failedStatus(statusOf())) return true;
     const body = (document.body ? document.body.innerText || document.body.textContent || '' : '').trim();
@@ -343,7 +352,7 @@
   // else back to the original page.
   const moveOn = (key, entry) => {
     const status = statusOf();
-    if (status >= 500 || status === 429) remember(originOf(location.href), false);
+    if (status >= 500 || status === 429 || status === 451) remember(originOf(location.href), false);
     const rest = entry.rest.filter(url => !isDown(originOf(url)));
     endChain(key);
     if (rest.length) {

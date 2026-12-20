@@ -233,8 +233,10 @@
     return { row, words: [title, note, ...words].join(' ').toLowerCase() };
   };
 
+  // Opens the panel, or brings it back when the page removed it (single-page apps re-render their DOM).
   const open = () => {
-    if (host) return;
+    if (host && host.isConnected) return;
+    host = null;
     const picked = new Map(choices);
     const tweaks = new Set(tweaksOn);
     const options = { ...fallback };
@@ -450,15 +452,34 @@
     refresh();
     show(0);
     host = h('div', { id: 'reroute-web-settings' });
+    // The host covers the viewport by itself, so page styles on <body> (transforms, overflow, hidden
+    // children) cannot move or hide the panel. Styles set through the CSSOM are allowed by any CSP.
+    for (const [name, value] of [['all', 'initial'], ['position', 'fixed'], ['inset', '0'], ['z-index', '2147483647'],
+      ['display', 'block'], ['visibility', 'visible'], ['opacity', '1'], ['pointer-events', 'auto']]) {
+      host.style.setProperty(name, value, 'important');
+    }
+    // Keys typed in the panel stay in the panel: YouTube, X and others have single-key shortcuts
+    // ("/" moves focus to their own search box, "k" or "f" control the player).
+    for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, event => event.stopPropagation());
     const root = host.attachShadow({ mode: 'open' });
     style(root);
     root.append(backdrop);
-    (document.body || document.documentElement).append(host);
+    // Outside <body>, which some sites re-render or restyle.
+    document.documentElement.append(host);
     search.focus();
+  };
+  const safeOpen = () => {
+    try {
+      open();
+    } catch (error) {
+      console.error('[ReRoute Web] The settings panel could not open:', error);
+      if (host) host.remove();
+      host = null;
+    }
   };
 
   if (typeof GM_registerMenuCommand === 'function' && typeof GM_setValue === 'function') {
-    GM_registerMenuCommand('\u2699 Reroute Web settings', open);
+    GM_registerMenuCommand('\u2699 Reroute Web settings', safeOpen);
   }
   const enabled = new Set(tweaksOn);
   return {

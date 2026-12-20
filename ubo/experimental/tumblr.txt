@@ -1,6 +1,6 @@
 ! Title: Reroute Web (experimental) - tumblr (uBlock Origin)
 ! Description: Redirects Tumblr to PriviBlur via Fastside. Backups: PriviBlur (bloat.cat).
-! Version: 1.8.2
+! Version: 1.8.3
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT

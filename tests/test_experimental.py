@@ -524,7 +524,10 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const { script, cases, steps, confirmed, referrer } = JSON.parse(fs.readFileSync(0, 'utf8'));
 class Element {
-  constructor(tag) { Object.assign(this, { tag, children: [], listeners: {}, attributes: {}, parent: null, value: '', style: {} }); }
+  constructor(tag) {
+    const style = { setProperty(name, value) { this[name] = value; } };
+    Object.assign(this, { tag, children: [], listeners: {}, attributes: {}, parent: null, value: '', style, isConnected: true });
+  }
   replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
   append(...nodes) {
     for (const item of nodes) {
@@ -536,7 +539,7 @@ class Element {
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   attachShadow() { this.shadow = new Element('#shadow-root'); this.shadow.parent = this; return this.shadow; }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); this.parent = null; }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); this.parent = null; this.isConnected = false; }
   focus() {}
   fire(type, init = {}) {
     // Bubbles up to the shadow root's children, like the real event path the panel relies on.
@@ -555,7 +558,9 @@ const results = cases.map(([enabled, url, off = [], saved = {}]) => {
   const warnings = [];
   const menu = [];
   const body = new Element('body');
-  const document = { referrer, addEventListener() {}, createElement: tag => new Element(tag), createElementNS: (ns, tag) => new Element(tag), body, documentElement: new Element('html') };
+  const html = new Element('html');
+  html.append(body);
+  const document = { referrer, addEventListener() {}, createElement: tag => new Element(tag), createElementNS: (ns, tag) => new Element(tag), body, documentElement: html };
   const location = { href: url, replace: next => { target = next; }, assign: next => { target = next; },
     reload: () => { reloaded = true; } };
   vm.runInNewContext(script, {
@@ -569,9 +574,11 @@ const results = cases.map(([enabled, url, off = [], saved = {}]) => {
     GM_registerMenuCommand: (label, fn) => menu.push([label, fn]),
     confirm: text => { warnings.push(text); return confirmed; },
   });
-  const nodes = () => [...body.walk()];
+  const nodes = () => [...html.walk()];
   for (const [action, name, value] of steps) {
     if (action === 'menu') menu[0][1]();
+    // The page re-renders and drops the panel, as single-page apps can.
+    if (action === 'drop') nodes().find(node => node.attributes.id === 'reroute-web-settings' || node.id === 'reroute-web-settings').remove();
     if (action === 'pick') {
       const select = nodes().find(node => node.tag === 'select' && node.name === name);
       select.value = value;
@@ -873,3 +880,11 @@ def test_panel_layout_toggle_and_size_are_kept_without_save():
     assert back["view"]["className"] == "panel" and back["view"]["width"] == ""
     [bad] = run_all_in_one([([], "https://x.com/home", [], {"panel": {"layout": "huge"}})], steps=[["menu"]])
     assert bad["view"]["className"] == "panel"
+
+
+@needs_node
+def test_menu_reopens_after_the_page_removed_the_panel():
+    [result] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["drop"], ["menu"]])
+    assert result["view"] is not None and result["panel"]["twitter"] == "twitter:xitter"
+    [twice] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["menu"]])
+    assert len([k for k in twice["panel"] if k == "twitter"]) == 1 and twice["view"] is not None

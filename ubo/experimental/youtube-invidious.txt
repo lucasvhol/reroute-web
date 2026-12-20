@@ -1,6 +1,6 @@
 ! Title: Reroute Web (experimental) - youtube-invidious (uBlock Origin)
 ! Description: Redirects YouTube to Invidious (official instances). Backups: Invidious (invidious.nerdvpn.de), Invidious (yt.chocolatemoo53.com), Invidious (invidious.tiekoetter.com), Invidious via Fastside.
-! Version: 1.8.2
+! Version: 1.8.3
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT
