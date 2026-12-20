@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - reddit-redlib
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.1
+// @version      1.7.0
 // @description  Redirects Reddit to Redlib (direct instances). Backups: Redlib (redlib.reallyaweso.me), Redlib (redlib.r4fo.com), Redlib (redlib.cow.rip), Redlib (redlib.nadeko.net), Redlib (redlib.privadency.com), Redlib (redlib.tiekoetter.com), Redlib (redlib.hbubli.cc), Redlib (redlib.utilibre.org), Redlib (reddit.jeremyh.xyz).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

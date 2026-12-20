@@ -77,8 +77,11 @@
   };
   const submit = input => {
     const scope = input.form || input.parentElement;
+    // A submit button first: forms often also hold "Paste" or "Clear" buttons (type="button").
+    const near = selector => (scope ? Array.from(scope.querySelectorAll(selector)).find(visible) : null);
     const button = (config.submit && first(config.submit))
-      || (scope && Array.from(scope.querySelectorAll('button, input[type="submit"]')).find(visible));
+      || near('button[type="submit"], input[type="submit"], button:not([type])')
+      || near('button');
     if (button) {
       button.click();
     } else if (input.form && typeof input.form.requestSubmit === 'function') {
