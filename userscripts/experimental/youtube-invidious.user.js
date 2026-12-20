@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - youtube-invidious
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.0
+// @version      1.8.1
 // @description  Redirects YouTube to Invidious (official instances). Backups: Invidious (invidious.nerdvpn.de), Invidious (yt.chocolatemoo53.com), Invidious (invidious.tiekoetter.com), Invidious via Fastside.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

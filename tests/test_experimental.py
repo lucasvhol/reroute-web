@@ -674,7 +674,10 @@ def test_menu_has_a_single_settings_entry_and_panel_shows_current_choices():
     assert result["menu"] == MENU
     expected = {p: f"{p}:{v}" for p, v in STABLE_PARTS} | {"twitter": "twitter:sotwe", "reddit": "", "youtube": "youtube:fastside"}
     platforms_in_panel = list(dict.fromkeys([*STABLE_PLATFORMS, *(t["platform"] for t in experimental_toggles())]))
-    assert list(result["panel"]) == [*platforms_in_panel, *TWEAK_BOXES, "fallback-mode", "fallback-timeout"]
+    # The sidebar sections list every platform once, in their own order.
+    in_sections = [p for section in load_experimental()["settings_sections"] for p in section["platforms"]]
+    assert sorted(in_sections) == sorted(platforms_in_panel)
+    assert list(result["panel"]) == [*in_sections, *TWEAK_BOXES, "fallback-mode", "fallback-timeout"]
     assert result["panel"] == {p: expected.get(p, "") for p in platforms_in_panel} | dict.fromkeys(TWEAK_BOXES, False) | FALLBACK_DEFAULTS
     # Opening the panel changes nothing until it is saved.
     assert not result["reloaded"] and result["stored"] == ["twitter-sotwe", "youtube"]
@@ -840,5 +843,8 @@ def test_panel_search_filters_sites_by_name_and_provider():
     assert by_site["visible"] == ["youtube"]
     [by_provider] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "Invidious"]])
     assert by_provider["visible"] == ["youtube"]
+    # The search covers every section, tweaks included.
+    [tweak] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "shorts"]])
+    assert tweak["visible"] == []
     [cleared] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "you"], ["type", ""]])
     assert len(cleared["visible"]) == len(cleared["panel"]) - len(TWEAK_BOXES) - len(FALLBACK_DEFAULTS)
