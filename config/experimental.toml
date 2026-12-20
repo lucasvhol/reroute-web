@@ -18,7 +18,7 @@
 #
 # Every provider here comes from https://fmhy.net/social-media-tools. See README "Experimental".
 
-version = "1.6.1"
+version = "1.7.0"
 
 # --------------------------------------------------------------------------- X
 # TwStalker mirrors X's paths (/user, /user/status/ID); checked on a live profile page.
@@ -37,6 +37,18 @@ home = "https://www.sotwe.com"
 kind = "Viewer"
 fallbacks = ["twstalker"]
 routes.profile = 'https://www.sotwe.com/$2'
+
+# xTwitterViewer has no result URLs (everything lands on /result), only a search box: a post link on
+# its home page, a username on /twitter-profile-viewer (that page opens with its "Profile" tab on).
+# Checked live Dec 20 2026. The box has a clear button next to it, so the submit button is named.
+[platforms.twitter.providers.xtwitterviewer]
+name = "xTwitterViewer"
+home = "https://xtwitterviewer.com"
+kind = "Viewer (search box handoff)"
+fallbacks = ["xcancel", "nitter"]
+handoff = { input = '#main-input', submit = '#main-action-btn' }
+routes.status = 'https://xtwitterviewer.com/#reroute=https://x.com/$2'
+routes.profile = 'https://xtwitterviewer.com/twitter-profile-viewer#reroute=$2'
 
 # ------------------------------------------------------------------- Instagram
 # Dumpor serves profiles at /v/<user>/. It has no post paths, so posts are left alone.
@@ -465,6 +477,17 @@ home = "https://skyview.social"
 kind = "Thread viewer"
 routes.post = 'https://skyview.social/?url=https://bsky.app/profile/$2/post/$3'
 
+# BskyViewer takes a bsky.app link or @handle in one box and renders the result in place, with no
+# URL of its own. Checked live Dec 20 2026; its form also has a "Paste" button, so submit is named.
+[platforms.bluesky.providers.bskyviewer]
+name = "BskyViewer"
+home = "https://bskyviewer.app"
+kind = "Viewer (search box handoff)"
+fallbacks = ["witchsky", "skyview"]
+handoff = { input = '#bsky-source', submit = 'form button[type="submit"]' }
+routes.post = 'https://bskyviewer.app/#reroute=https://bsky.app/profile/$2/post/$3'
+routes.profile = 'https://bskyviewer.app/#reroute=https://bsky.app/profile/$2'
+
 # -------------------------------------------------------------------- Telegram
 [platforms.telegram]
 title = "Telegram"
@@ -767,6 +790,10 @@ name = "twitter-sotwe"
 parts = [["twitter", "sotwe"]]
 
 [[filters]]
+name = "twitter-xtwitterviewer"
+parts = [["twitter", "xtwitterviewer"]]
+
+[[filters]]
 name = "instagram-dumpor"
 parts = [["instagram", "dumpor"]]
 
@@ -821,6 +848,10 @@ parts = [["twitch", "fastside"]]
 [[filters]]
 name = "bluesky"
 parts = [["bluesky", "witchsky"]]
+
+[[filters]]
+name = "bluesky-bskyviewer"
+parts = [["bluesky", "bskyviewer"]]
 
 [[filters]]
 name = "telegram"

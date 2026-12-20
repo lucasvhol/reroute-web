@@ -55,6 +55,9 @@ CASES = [
     ("twitter-twstalker", "https://x.com/settings", "https://x.com/settings"),
     ("twitter-sotwe", "https://x.com/nasa?s=20", "https://www.sotwe.com/nasa"),
     ("twitter-sotwe", "https://x.com/nasa/status/123", "https://x.com/nasa/status/123"),
+    ("twitter-xtwitterviewer", "https://x.com/nasa/status/123/photo/1", "https://xtwitterviewer.com/#reroute=https://x.com/nasa/status/123"),
+    ("twitter-xtwitterviewer", "https://twitter.com/nasa?s=20", "https://xtwitterviewer.com/twitter-profile-viewer#reroute=nasa"),
+    ("twitter-xtwitterviewer", "https://x.com/home", "https://x.com/home"),
     # Instagram
     ("instagram-dumpor", "https://www.instagram.com/nasa/?igsh=1", "https://dumpor.io/v/nasa/"),
     ("instagram-dumpor", "https://www.instagram.com/p/ABC/", "https://www.instagram.com/p/ABC/"),
@@ -140,6 +143,9 @@ CASES = [
     ("bluesky", "https://bsky.app/profile/did:plc:abc123/post/3kabc", "https://witchsky.app/profile/did:plc:abc123/post/3kabc"),
     ("bluesky", "https://bsky.app/", "https://bsky.app/"),
     ("bluesky", "https://bsky.app/search?q=cats", "https://bsky.app/search?q=cats"),
+    ("bluesky-bskyviewer", "https://bsky.app/profile/bsky.app", "https://bskyviewer.app/#reroute=https://bsky.app/profile/bsky.app"),
+    ("bluesky-bskyviewer", "https://bsky.app/profile/did:plc:abc123/post/3kabc", "https://bskyviewer.app/#reroute=https://bsky.app/profile/did:plc:abc123/post/3kabc"),
+    ("bluesky-bskyviewer", "https://bsky.app/search?q=cats", "https://bsky.app/search?q=cats"),
     # Imgur
     ("imgur", "https://imgur.com/a/H8M4rcp", "https://fastsi.de/rimgo/a/H8M4rcp"),
     ("imgur", "https://imgur.com/gallery/funny-cat-AbC12xY?utm_source=share", "https://fastsi.de/rimgo/gallery/funny-cat-AbC12xY"),

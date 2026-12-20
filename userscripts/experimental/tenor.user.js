@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - tenor
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.1
+// @version      1.7.0
 // @description  Redirects Tenor to Soprano via Fastside. Backups: Soprano (vern.cc).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

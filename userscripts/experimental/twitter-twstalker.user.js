@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - twitter-twstalker
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.1
+// @version      1.7.0
 // @description  Redirects X / Twitter to TwStalker. Backups: XCancel, nitter.net.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

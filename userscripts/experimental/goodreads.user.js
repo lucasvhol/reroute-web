@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - goodreads
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.1
+// @version      1.7.0
 // @description  Redirects Goodreads to BiblioReads via Fastside. Backups: BiblioReads (eu.org).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

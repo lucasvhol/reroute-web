@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - tiktok-einzz
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.1
+// @version      1.7.0
 // @description  Redirects TikTok to EinzzTools. Backups: ExportTok.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -543,8 +543,11 @@
   };
   const submit = input => {
     const scope = input.form || input.parentElement;
+    // A submit button first: forms often also hold "Paste" or "Clear" buttons (type="button").
+    const near = selector => (scope ? Array.from(scope.querySelectorAll(selector)).find(visible) : null);
     const button = (config.submit && first(config.submit))
-      || (scope && Array.from(scope.querySelectorAll('button, input[type="submit"]')).find(visible));
+      || near('button[type="submit"], input[type="submit"], button:not([type])')
+      || near('button');
     if (button) {
       button.click();
     } else if (input.form && typeof input.form.requestSubmit === 'function') {

@@ -2,7 +2,7 @@
 // @name         Reroute Web - all-in-one
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.0.10601
+// @version      1.6.0.10700
 // @description  Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok; Reddit to Old Reddit; News articles to archive.today (.is). Backups: XCancel, nitter.net, Nitter via Fastside, KittyGram via Fastside, ProxiTok via Fastside, archive.today (.ph), archive.today (.li), archive.today (.md). Choose providers and experimental viewers in Reroute Web settings (userscript menu).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -65,10 +65,12 @@
 // @match        *://*.pixiv.net/*
 // @match        *://*.tenor.com/*
 // @match        *://*.anonyig.com/*
+// @match        *://*.bskyviewer.app/*
 // @match        *://*.einzzcookie.org/*
 // @match        *://*.peekprofile.com/*
 // @match        *://*.peekvoya.com/*
 // @match        *://*.tikvib.com/*
+// @match        *://*.xtwitterviewer.com/*
 // @match        *://*.redlib.catsarch.com/*
 // @match        *://*.redlib.reallyaweso.me/*
 // @match        *://*.redlib.r4fo.com/*
@@ -130,6 +132,7 @@
 // @connect      pinterest.fsky.io
 // @connect      pinless.nadeko.net
 // @connect      pinless.pussthecat.org
+// @connect      bskyviewer.app
 // @connect      witchsky.app
 // @connect      skyview.social
 // @connect      dumb.artemislena.eu
@@ -154,6 +157,7 @@
 // @connect      nitter.net
 // @connect      www.sotwe.com
 // @connect      xitter.cf
+// @connect      xtwitterviewer.com
 // @connect      archive.is
 // @connect      archive.ph
 // @connect      archive.li
@@ -1073,9 +1077,30 @@
   "except": [],
   "pattern": "^https?://(www\\.)?bsky\\.app/profile/([A-Za-z0-9.:_-]+)/?([?#].*)?$",
   "replace": [
+   "https://bskyviewer.app/#reroute=https://bsky.app/profile/$2",
+   "https://witchsky.app/profile/$2"
+  ],
+  "group": "bluesky:bskyviewer"
+ },
+ {
+  "select": "^https?://(www\\.)?bsky\\.app/profile/([A-Za-z0-9.:_-]+)/?([?#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.)?bsky\\.app/profile/([A-Za-z0-9.:_-]+)/?([?#].*)?$",
+  "replace": [
    "https://witchsky.app/profile/$2"
   ],
   "group": "bluesky:witchsky"
+ },
+ {
+  "select": "^https?://(www\\.)?bsky\\.app/profile/([A-Za-z0-9.:_-]+)/post/([A-Za-z0-9]+)/?([?#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.)?bsky\\.app/profile/([A-Za-z0-9.:_-]+)/post/([A-Za-z0-9]+)/?([?#].*)?$",
+  "replace": [
+   "https://bskyviewer.app/#reroute=https://bsky.app/profile/$2/post/$3",
+   "https://witchsky.app/profile/$2/post/$3",
+   "https://skyview.social/?url=https://bsky.app/profile/$2/post/$3"
+  ],
+  "group": "bluesky:bskyviewer"
  },
  {
   "select": "^https?://(www\\.)?bsky\\.app/profile/([A-Za-z0-9.:_-]+)/post/([A-Za-z0-9]+)/?([?#].*)?$",
@@ -1858,6 +1883,44 @@
   "group": "twitter:xitter"
  },
  {
+  "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
+  "except": [
+   "^https?://([^/]+\\.)?twitter\\.com/about([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/account([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/bookmarks([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/communities([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/compose([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/download([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/explore([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/grok([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/hashtag([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/home([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/i([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/intent([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/jobs([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/lists([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/login([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/logout([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/messages([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/notifications([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/premium([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/privacy([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/search([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/settings([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/share([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/signup([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/topics([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?twitter\\.com/tos([^\\w.%-]|$)"
+  ],
+  "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
+  "replace": [
+   "https://xtwitterviewer.com/twitter-profile-viewer#reroute=$2",
+   "https://xcancel.com/$2",
+   "https://nitter.net/$2"
+  ],
+  "group": "twitter:xtwitterviewer"
+ },
+ {
   "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "except": [],
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
@@ -1879,6 +1942,17 @@
    "https://fastsi.de/shitter/$2"
   ],
   "group": "twitter:xitter"
+ },
+ {
+  "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
+  "replace": [
+   "https://xtwitterviewer.com/#reroute=https://x.com/$2",
+   "https://xcancel.com/$2",
+   "https://nitter.net/$2"
+  ],
+  "group": "twitter:xtwitterviewer"
  },
  {
   "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
@@ -2007,6 +2081,44 @@
   "group": "twitter:xitter"
  },
  {
+  "select": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
+  "except": [
+   "^https?://([^/]+\\.)?x\\.com/about([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/account([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/bookmarks([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/communities([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/compose([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/download([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/explore([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/grok([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/hashtag([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/home([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/i([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/intent([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/jobs([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/lists([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/login([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/logout([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/messages([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/notifications([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/premium([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/privacy([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/search([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/settings([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/share([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/signup([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/topics([^\\w.%-]|$)",
+   "^https?://([^/]+\\.)?x\\.com/tos([^\\w.%-]|$)"
+  ],
+  "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
+  "replace": [
+   "https://xtwitterviewer.com/twitter-profile-viewer#reroute=$2",
+   "https://xcancel.com/$2",
+   "https://nitter.net/$2"
+  ],
+  "group": "twitter:xtwitterviewer"
+ },
+ {
   "select": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "except": [],
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
@@ -2028,6 +2140,17 @@
    "https://fastsi.de/shitter/$2"
   ],
   "group": "twitter:xitter"
+ },
+ {
+  "select": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
+  "replace": [
+   "https://xtwitterviewer.com/#reroute=https://x.com/$2",
+   "https://xcancel.com/$2",
+   "https://nitter.net/$2"
+  ],
+  "group": "twitter:xtwitterviewer"
  },
  {
   "select": "^https?://(www\\.|mobile\\.)?x\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
@@ -2248,6 +2371,11 @@
     "id": "twitter-sotwe",
     "group": "twitter:sotwe",
     "name": "Sotwe"
+   },
+   {
+    "id": "twitter-xtwitterviewer",
+    "group": "twitter:xtwitterviewer",
+    "name": "xTwitterViewer"
    }
   ]
  },
@@ -2399,6 +2527,11 @@
     "id": "bluesky",
     "group": "bluesky:witchsky",
     "name": "WitchSky"
+   },
+   {
+    "id": "bluesky-bskyviewer",
+    "group": "bluesky:bskyviewer",
+    "name": "BskyViewer"
    }
   ]
  },
@@ -3119,7 +3252,7 @@
 // `#%#` rules. Every statement therefore ends with a semicolon and comments are whole lines.
 (() => {
   'use strict';
-  const PROVIDERS = {"anonyig.com": {"input": "input[type=\"text\"], input[type=\"search\"], input:not([type])"}, "einzzcookie.org": {"input": "input[type=\"text\"], input[type=\"search\"], input[type=\"url\"], input:not([type])"}, "peekprofile.com": {"input": "input[type=\"text\"], input[type=\"search\"], input:not([type])"}, "peekvoya.com": {"input": "input[type=\"text\"], input[type=\"search\"], input[type=\"url\"], input:not([type])"}, "tikvib.com": {"input": "input[type=\"text\"], input[type=\"search\"], input[type=\"url\"], input:not([type])"}};
+  const PROVIDERS = {"anonyig.com": {"input": "input[type=\"text\"], input[type=\"search\"], input:not([type])"}, "bskyviewer.app": {"input": "#bsky-source", "submit": "form button[type=\"submit\"]"}, "einzzcookie.org": {"input": "input[type=\"text\"], input[type=\"search\"], input[type=\"url\"], input:not([type])"}, "peekprofile.com": {"input": "input[type=\"text\"], input[type=\"search\"], input:not([type])"}, "peekvoya.com": {"input": "input[type=\"text\"], input[type=\"search\"], input[type=\"url\"], input:not([type])"}, "tikvib.com": {"input": "input[type=\"text\"], input[type=\"search\"], input[type=\"url\"], input:not([type])"}, "xtwitterviewer.com": {"input": "#main-input", "submit": "#main-action-btn"}};
   const MARK = '#reroute=';
   const KEY = 'reroute-web:handoff';
   // How long the value waits for a search box, across reloads such as a bot check.
@@ -3184,8 +3317,11 @@
   };
   const submit = input => {
     const scope = input.form || input.parentElement;
+    // A submit button first: forms often also hold "Paste" or "Clear" buttons (type="button").
+    const near = selector => (scope ? Array.from(scope.querySelectorAll(selector)).find(visible) : null);
     const button = (config.submit && first(config.submit))
-      || (scope && Array.from(scope.querySelectorAll('button, input[type="submit"]')).find(visible));
+      || near('button[type="submit"], input[type="submit"], button:not([type])')
+      || near('button');
     if (button) {
       button.click();
     } else if (input.form && typeof input.form.requestSubmit === 'function') {
