@@ -1,6 +1,6 @@
 ! Title: Reroute Web (experimental) - twitter-xtwitterviewer (uBlock Origin)
 ! Description: Redirects X / Twitter to xTwitterViewer. Backups: XCancel, nitter.net.
-! Version: 1.8.1
+! Version: 1.8.2
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT

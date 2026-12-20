@@ -1,6 +1,6 @@
 ! Title: Reroute Web (experimental) - tiktok-urlebird
 ! Description: Redirects TikTok to Urlebird.
-! Version: 1.8.1
+! Version: 1.8.2
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT

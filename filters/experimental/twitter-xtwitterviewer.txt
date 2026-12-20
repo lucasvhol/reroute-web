@@ -1,6 +1,6 @@
 ! Title: Reroute Web (experimental) - twitter-xtwitterviewer
 ! Description: Redirects X / Twitter to xTwitterViewer.
-! Version: 1.8.1
+! Version: 1.8.2
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT

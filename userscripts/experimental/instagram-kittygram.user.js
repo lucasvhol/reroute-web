@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - instagram-kittygram
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.1
+// @version      1.8.2
 // @description  Redirects Instagram to KittyGram (kg.meowing.de). Backups: KittyGram via Fastside, Imginn.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
