@@ -18,7 +18,7 @@
 #
 # Every provider here comes from https://fmhy.net/social-media-tools. See README "Experimental".
 
-version = "1.7.0"
+version = "1.8.0"
 
 # --------------------------------------------------------------------------- X
 # TwStalker mirrors X's paths (/user, /user/status/ID); checked on a live profile page.
@@ -391,6 +391,79 @@ routes.watch = 'https://fastsi.de/piped/watch?v=$3'
 routes.shorts = 'https://fastsi.de/piped/watch?v=$3'
 routes.short_link = 'https://fastsi.de/piped/watch?v=$2'
 routes.playlist = 'https://fastsi.de/piped/playlist?list=$3'
+
+# Invidious instances from the official list (https://docs.invidious.io/instances/, Dec 20 2026), in its
+# order (oldest first); all four also pass Fastside's health check. Invidious serves YouTube's own paths
+# (/watch?v=, /shorts/<id>, /@handle, /channel/<id>, /playlist?list=), so the conversion only swaps the
+# host; Shorts open as /watch?v=<id>, which is where Invidious sends /shorts/<id> anyway. The first is
+# the primary; the others are its backups, in order, then Invidious via Fastside. inv.nadeko.net runs
+# an anti-bot check (Go-away) that may show a short challenge page first.
+[platforms.youtube.providers.invidious-nadeko]
+name = "Invidious (official instances)"
+home = "https://inv.nadeko.net"
+kind = "Invidious instance, with the other official instances as backups"
+fallbacks = ["invidious-nerdvpn", "invidious-chocolatemoo53", "invidious-tiekoetter", "fastside"]
+routes.watch = 'https://inv.nadeko.net/watch?v=$3'
+routes.shorts = 'https://inv.nadeko.net/watch?v=$3'
+routes.short_link = 'https://inv.nadeko.net/watch?v=$2'
+routes.channel = 'https://inv.nadeko.net/$2'
+routes.playlist = 'https://inv.nadeko.net/playlist?list=$3'
+
+# Backups only.
+
+[platforms.youtube.providers.invidious-nerdvpn]
+name = "Invidious (invidious.nerdvpn.de)"
+home = "https://invidious.nerdvpn.de"
+kind = "Invidious instance"
+routes.watch = 'https://invidious.nerdvpn.de/watch?v=$3'
+routes.shorts = 'https://invidious.nerdvpn.de/watch?v=$3'
+routes.short_link = 'https://invidious.nerdvpn.de/watch?v=$2'
+routes.channel = 'https://invidious.nerdvpn.de/$2'
+routes.playlist = 'https://invidious.nerdvpn.de/playlist?list=$3'
+
+[platforms.youtube.providers.invidious-chocolatemoo53]
+name = "Invidious (yt.chocolatemoo53.com)"
+home = "https://yt.chocolatemoo53.com"
+kind = "Invidious instance"
+routes.watch = 'https://yt.chocolatemoo53.com/watch?v=$3'
+routes.shorts = 'https://yt.chocolatemoo53.com/watch?v=$3'
+routes.short_link = 'https://yt.chocolatemoo53.com/watch?v=$2'
+routes.channel = 'https://yt.chocolatemoo53.com/$2'
+routes.playlist = 'https://yt.chocolatemoo53.com/playlist?list=$3'
+
+[platforms.youtube.providers.invidious-tiekoetter]
+name = "Invidious (invidious.tiekoetter.com)"
+home = "https://invidious.tiekoetter.com"
+kind = "Invidious instance"
+routes.watch = 'https://invidious.tiekoetter.com/watch?v=$3'
+routes.shorts = 'https://invidious.tiekoetter.com/watch?v=$3'
+routes.short_link = 'https://invidious.tiekoetter.com/watch?v=$2'
+routes.channel = 'https://invidious.tiekoetter.com/$2'
+routes.playlist = 'https://invidious.tiekoetter.com/playlist?list=$3'
+
+# ---------------------------------------------------------------------- YouTube tweaks
+# Tweaks rewrite a page to another page of the same site. They only ship in the all-in-one userscript,
+# where each is a checkbox in the settings panel, off by default. They run before the redirects, so
+# with a YouTube redirect on, a Short goes to the alternative's normal video page. YouTube is a
+# single-page app: clicks inside it are caught too, which plain AdGuard lists could not do.
+#   hosts        sites the tweak runs on (<host> in the pattern)
+#   pattern      JS regex matched against the whole URL
+#   replacement  the new URL ($1, $2... are the pattern's groups)
+[tweaks.youtube-shorts]
+platform = "youtube"
+name = "Open Shorts as normal videos"
+description = "youtube.com/shorts/<id> opens as youtube.com/watch?v=<id>, with the normal player."
+hosts = ["youtube.com"]
+pattern = '^https?://(www\.|m\.)?<host>/shorts/([A-Za-z0-9_-]{11})/?([?#].*)?$'
+replacement = 'https://$1youtube.com/watch?v=$2'
+
+[tweaks.youtube-subscriptions]
+platform = "youtube"
+name = "Open Subscriptions instead of Home"
+description = "The YouTube home page (logo, Home button, youtube.com) opens your subscriptions feed."
+hosts = ["youtube.com"]
+pattern = '^https?://(www\.|m\.)?<host>/?([?#].*)?$'
+replacement = 'https://$1youtube.com/feed/subscriptions'
 
 # ---------------------------------------------------------------------- Twitch
 [platforms.twitch]
@@ -840,6 +913,10 @@ parts = [["tumblr", "fastside"]]
 [[filters]]
 name = "youtube"
 parts = [["youtube", "fastside"]]
+
+[[filters]]
+name = "youtube-invidious"
+parts = [["youtube", "invidious-nadeko"]]
 
 [[filters]]
 name = "twitch"

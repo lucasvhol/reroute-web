@@ -1,0 +1,12 @@
+! Title: Reroute Web (experimental) - youtube-invidious
+! Description: Redirects YouTube to Invidious (official instances).
+! Version: 1.8.0
+! Expires: 1 day
+! Homepage: https://github.com/lucasvhol/reroute-web
+! License: MIT
+! Trusted filter required. See README.
+/^https?:\/\/(www\.|m\.)?youtube\.com\/watch\?(.*&)?v=([A-Za-z0-9_-]{11})([&#].*)?$/$urltransform=/^https?:\/\/(www\.|m\.)?youtube\.com\/watch\?(.*&)?v=([A-Za-z0-9_-]{11})([&#].*)?\$/https:\/\/inv.nadeko.net\/watch?v=\$3/
+/^https?:\/\/(www\.|m\.)?youtube\.com\/(shorts|live)\/([A-Za-z0-9_-]{11})\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.|m\.)?youtube\.com\/(shorts|live)\/([A-Za-z0-9_-]{11})\/?([?#].*)?\$/https:\/\/inv.nadeko.net\/watch?v=\$3/
+/^https?:\/\/(www\.)?youtu\.be\/([A-Za-z0-9_-]{11})\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.)?youtu\.be\/([A-Za-z0-9_-]{11})\/?([?#].*)?\$/https:\/\/inv.nadeko.net\/watch?v=\$2/
+/^https?:\/\/(www\.|m\.)?youtube\.com\/(@[A-Za-z0-9_.-]+|channel\/UC[A-Za-z0-9_-]{22})\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.|m\.)?youtube\.com\/(@[A-Za-z0-9_.-]+|channel\/UC[A-Za-z0-9_-]{22})\/?([?#].*)?\$/https:\/\/inv.nadeko.net\/\$2/
+/^https?:\/\/(www\.|m\.)?youtube\.com\/playlist\?(.*&)?list=([A-Za-z0-9_-]+)([&#].*)?$/$urltransform=/^https?:\/\/(www\.|m\.)?youtube\.com\/playlist\?(.*&)?list=([A-Za-z0-9_-]+)([&#].*)?\$/https:\/\/inv.nadeko.net\/playlist?list=\$3/

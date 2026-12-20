@@ -74,7 +74,8 @@ def test_userscript_header(name):
         for host in provider_hosts(next(f for f in load_config()["filters"] if f["name"] == name)):
             assert any(host == m or host.endswith(f".{m}") for m in re.findall(r"// @match        \*://\*\.([^/]+)/\*\n", header)), host
         assert connects and all("/" not in host for host in connects)
-        assert set(connects) >= set(re.findall(r'"https://([^/"]+)/', text))
+        # Tweak replacements ("https://$1youtube.com/...") stay on the site, so they need no @connect.
+        assert set(connects) >= set(re.findall(r'"https://([^/"$]+)/', text))
     else:
         assert grants == ["none"] and not connects
     assert re.search(r"// @match        \*://\*\.[^/]+/\*\n", header)

@@ -30,6 +30,7 @@ from scripts.generate_filters import (
     outputs,
     platforms,
     render,
+    tweaks,
     script_hosts,
 )
 from tests.test_rules import ROOT, transform
@@ -130,6 +131,15 @@ CASES = [
     ("youtube", "https://www.youtube.com/results?search_query=cats", "https://www.youtube.com/results?search_query=cats"),
     ("youtube", "https://www.youtube.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/embed/dQw4w9WgXcQ"),
     ("youtube", "https://music.youtube.com/watch?v=dQw4w9WgXcQ", "https://music.youtube.com/watch?v=dQw4w9WgXcQ"),
+    # Invidious serves YouTube's own paths, so only the host changes (Shorts open as /watch?v=).
+    ("youtube-invidious", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s", "https://inv.nadeko.net/watch?v=dQw4w9WgXcQ"),
+    ("youtube-invidious", "https://m.youtube.com/shorts/dQw4w9WgXcQ", "https://inv.nadeko.net/watch?v=dQw4w9WgXcQ"),
+    ("youtube-invidious", "https://youtu.be/dQw4w9WgXcQ", "https://inv.nadeko.net/watch?v=dQw4w9WgXcQ"),
+    ("youtube-invidious", "https://www.youtube.com/@NASA", "https://inv.nadeko.net/@NASA"),
+    ("youtube-invidious", f"https://www.youtube.com/channel/{CHANNEL_ID}", f"https://inv.nadeko.net/channel/{CHANNEL_ID}"),
+    ("youtube-invidious", "https://www.youtube.com/playlist?list=PL123", "https://inv.nadeko.net/playlist?list=PL123"),
+    ("youtube-invidious", "https://www.youtube.com/", "https://www.youtube.com/"),
+    ("youtube-invidious", "https://www.youtube.com/feed/subscriptions", "https://www.youtube.com/feed/subscriptions"),
     # Twitch
     ("twitch", "https://www.twitch.tv/shroud", "https://fastsi.de/safetwitch/shroud"),
     ("twitch", "https://www.twitch.tv/videos/123456", "https://fastsi.de/safetwitch/videos/123456"),
@@ -515,7 +525,13 @@ const fs = require('node:fs');
 const { script, cases, steps, confirmed, referrer } = JSON.parse(fs.readFileSync(0, 'utf8'));
 class Element {
   constructor(tag) { Object.assign(this, { tag, children: [], listeners: {}, attributes: {}, parent: null, value: '' }); }
-  append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+  append(...nodes) {
+    for (const item of nodes) {
+      const node = typeof item === 'string' ? Object.assign(new Element('#text'), { textContent: item }) : item;
+      node.parent = this;
+      this.children.push(node);
+    }
+  }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   attachShadow() { this.shadow = new Element('#shadow-root'); this.shadow.parent = this; return this.shadow; }
@@ -561,10 +577,26 @@ const results = cases.map(([enabled, url, off = [], saved = {}]) => {
       select.fire('change');
     }
     if (action === 'click') nodes().find(node => node.tag === 'button' && node.textContent === name).fire('click');
+    if (action === 'check') {
+      const box = nodes().find(node => node.tag === 'input' && node.name === name);
+      box.checked = value;
+      box.fire('change');
+    }
+    if (action === 'type') {
+      const search = nodes().find(node => node.tag === 'input' && node.type === 'search');
+      search.value = name;
+      search.fire('input');
+    }
     if (action === 'key') nodes().find(node => node.tag === 'select').fire('keydown', { key: name });
   }
-  const panel = Object.fromEntries(nodes().filter(node => node.tag === 'select').map(node => [node.name, node.value]));
-  return { target, stored, disabled, fallback: gm.fallback ?? null, reloaded, warnings, panel, menu: menu.map(([label]) => label) };
+  const panel = Object.fromEntries(nodes()
+    .filter(node => node.tag === 'select' || (node.tag === 'input' && node.type === 'checkbox'))
+    .map(node => [node.name, node.tag === 'select' ? node.value : Boolean(node.checked)]));
+  // Platform drop-downs left visible by the search box.
+  const visible = nodes().filter(node => node.tag === 'select' && !node.parent.hidden && !node.name.startsWith('fallback-'))
+    .map(node => node.name);
+  return { target, stored, disabled, fallback: gm.fallback ?? null, tweaks: gm.tweaks ?? null, reloaded, warnings, panel,
+    visible, menu: menu.map(([label]) => label) };
 });
 process.stdout.write(JSON.stringify(results));
 """
@@ -642,8 +674,8 @@ def test_menu_has_a_single_settings_entry_and_panel_shows_current_choices():
     assert result["menu"] == MENU
     expected = {p: f"{p}:{v}" for p, v in STABLE_PARTS} | {"twitter": "twitter:sotwe", "reddit": "", "youtube": "youtube:fastside"}
     platforms_in_panel = list(dict.fromkeys([*STABLE_PLATFORMS, *(t["platform"] for t in experimental_toggles())]))
-    assert list(result["panel"]) == [*platforms_in_panel, "fallback-mode", "fallback-timeout"]
-    assert result["panel"] == {p: expected.get(p, "") for p in platforms_in_panel} | FALLBACK_DEFAULTS
+    assert list(result["panel"]) == [*platforms_in_panel, *TWEAK_BOXES, "fallback-mode", "fallback-timeout"]
+    assert result["panel"] == {p: expected.get(p, "") for p in platforms_in_panel} | dict.fromkeys(TWEAK_BOXES, False) | FALLBACK_DEFAULTS
     # Opening the panel changes nothing until it is saved.
     assert not result["reloaded"] and result["stored"] == ["twitter-sotwe", "youtube"]
 
@@ -670,12 +702,14 @@ def test_panel_cancel_escape_and_defaults():
     for close in (["click", "Cancel"], ["click", "\u2715"], ["key", "Escape"]):
         [closed] = run_all_in_one([([], "https://x.com/home")], steps=[*pick, close])
         assert not closed["reloaded"] and closed["panel"] == {} and closed["disabled"] == [] and closed["fallback"] is None
-    [reset] = run_all_in_one([(["twitter-sotwe", "youtube"], "https://x.com/home", ["reddit"])], steps=[["menu"], ["click", "Defaults"], ["click", "Save & reload"]])
-    assert reset["stored"] == [] and reset["disabled"] == [] and reset["reloaded"]
+    saved = {"tweaks": ["youtube-shorts"]}
+    [reset] = run_all_in_one([(["twitter-sotwe", "youtube"], "https://x.com/home", ["reddit"], saved)], steps=[["menu"], ["click", "Defaults"], ["click", "Save & reload"]])
+    assert reset["stored"] == [] and reset["disabled"] == [] and reset["tweaks"] == [] and reset["reloaded"]
     assert reset["fallback"] == {"mode": "all", "timeout": 2500}
 
 
 FALLBACK_DEFAULTS = {"fallback-mode": "all", "fallback-timeout": "2500"}
+TWEAK_BOXES = [f"tweak-{t['id']}" for t in tweaks()]
 
 
 @needs_node
@@ -736,3 +770,75 @@ def test_page_opened_from_its_provider_is_kept():
     for referrer in ("https://www.google.com/", "https://xitter.cf/nasa"):
         [moved] = run_all_in_one([([], url)], referrer=referrer)
         assert moved["target"] == "https://old.reddit.com/r/python/comments/abc/title/"
+
+
+# ----------------------------------------------------------------- tweaks
+
+SHORT = "https://www.youtube.com/shorts/dQw4w9WgXcQ"
+WATCH = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+SUBSCRIPTIONS = "https://www.youtube.com/feed/subscriptions"
+
+
+def test_tweaks_come_from_config_and_stay_on_their_site():
+    assert [t["id"] for t in tweaks()] == ["youtube-shorts", "youtube-subscriptions"]
+    assert all(t["platform"] == "youtube" and t["title"] == "YouTube" for t in tweaks())
+
+
+@needs_node
+def test_tweaks_are_off_by_default():
+    urls = [SHORT, "https://www.youtube.com/"]
+    assert [r["target"] for r in run_all_in_one([([], url) for url in urls])] == urls
+
+
+@needs_node
+@pytest.mark.parametrize(("enabled", "url", "expected"), [
+    (["youtube-shorts"], SHORT, WATCH),
+    (["youtube-shorts"], "https://m.youtube.com/shorts/dQw4w9WgXcQ?feature=share", "https://m.youtube.com/watch?v=dQw4w9WgXcQ"),
+    (["youtube-shorts"], "https://youtube.com/shorts/dQw4w9WgXcQ/", "https://youtube.com/watch?v=dQw4w9WgXcQ"),
+    (["youtube-shorts"], "https://www.youtube.com/", "https://www.youtube.com/"),
+    (["youtube-shorts"], "https://www.youtube.com/@NASA/shorts", "https://www.youtube.com/@NASA/shorts"),
+    (["youtube-subscriptions"], "https://www.youtube.com/", SUBSCRIPTIONS),
+    (["youtube-subscriptions"], "https://www.youtube.com", SUBSCRIPTIONS),
+    (["youtube-subscriptions"], "https://m.youtube.com/?app=m", "https://m.youtube.com/feed/subscriptions"),
+    (["youtube-subscriptions"], SUBSCRIPTIONS, SUBSCRIPTIONS),
+    (["youtube-subscriptions"], SHORT, SHORT),
+    (["youtube-subscriptions"], "https://www.youtube.com/results?search_query=cats", "https://www.youtube.com/results?search_query=cats"),
+    (["youtube-subscriptions"], "https://music.youtube.com/", "https://music.youtube.com/"),
+    (["youtube-shorts", "youtube-subscriptions", "unknown"], WATCH, WATCH),
+])
+def test_youtube_tweaks(enabled, url, expected):
+    [result] = run_all_in_one([([], url, [], {"tweaks": enabled})])
+    assert result["target"] == expected
+
+
+@needs_node
+def test_tweaks_apply_before_redirects():
+    """With a YouTube redirect on, a Short lands on the alternative's normal video page."""
+    saved = {"tweaks": ["youtube-shorts", "youtube-subscriptions"]}
+    results = run_all_in_one([
+        (["youtube-invidious"], SHORT, [], saved),
+        (["youtube-invidious"], "https://www.youtube.com/", [], saved),
+    ])
+    assert [r["target"] for r in results] == ["https://inv.nadeko.net/watch?v=dQw4w9WgXcQ", SUBSCRIPTIONS]
+
+
+@needs_node
+def test_panel_saves_tweaks():
+    steps = [["menu"], ["check", "tweak-youtube-subscriptions", True], ["click", "Save & reload"]]
+    [saved] = run_all_in_one([([], "https://x.com/home")], steps=steps, confirmed=False)
+    assert saved["tweaks"] == ["youtube-subscriptions"] and saved["reloaded"] and not saved["warnings"]
+    [shown] = run_all_in_one([([], "https://x.com/home", [], {"tweaks": ["youtube-shorts"]})], steps=[["menu"]])
+    assert shown["panel"]["tweak-youtube-shorts"] is True and shown["panel"]["tweak-youtube-subscriptions"] is False
+    steps = [["menu"], ["check", "tweak-youtube-shorts", False], ["click", "Save & reload"]]
+    [cleared] = run_all_in_one([([], "https://x.com/home", [], {"tweaks": ["youtube-shorts"]})], steps=steps)
+    assert cleared["tweaks"] == []
+
+
+@needs_node
+def test_panel_search_filters_sites_by_name_and_provider():
+    [by_site] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "you"]])
+    assert by_site["visible"] == ["youtube"]
+    [by_provider] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "Invidious"]])
+    assert by_provider["visible"] == ["youtube"]
+    [cleared] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "you"], ["type", ""]])
+    assert len(cleared["visible"]) == len(cleared["panel"]) - len(TWEAK_BOXES) - len(FALLBACK_DEFAULTS)
