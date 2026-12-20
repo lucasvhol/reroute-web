@@ -102,7 +102,8 @@ process.stdout.write(JSON.stringify({ target, prevented }));
 
 
 # Runs a userscript once with a fake GM.xmlHttpRequest. `down` maps origins to the status they
-# answer with (0 = network error); every other origin answers 200. Prints the final location.
+# answer with (0 = network error, -1 = no answer at all); every other origin answers 200. Prints the
+# final location.
 FAILOVER_RUNNER = r"""
 const vm = require('node:vm');
 const [script, url, downJson, storedJson] = process.argv.slice(1);
@@ -114,6 +115,7 @@ const GM = {
   xmlHttpRequest: ({ url: probeUrl, onload, onerror }) => {
     const origin = new URL(probeUrl).origin;
     probed.push(probeUrl);
+    if (down[origin] === -1) return;
     setTimeout(() => (down[origin] === 0 ? onerror() : onload({ status: down[origin] ?? 200 })), 1);
   },
 };
@@ -121,7 +123,8 @@ const location = { href: url, replace: next => { target = next; }, assign: next 
 const localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
 vm.runInNewContext(script, { location, history: {}, window: { addEventListener() {} }, GM, localStorage,
   setTimeout, clearTimeout, JSON, Date });
-setTimeout(() => process.stdout.write(JSON.stringify({ target, probed, store: store.get('reroute-web:health') ?? null })), 50);
+const wait = Object.values(down).includes(-1) ? 2700 : 50;
+setTimeout(() => process.stdout.write(JSON.stringify({ target, probed, store: store.get('reroute-web:health') ?? null })), wait);
 """
 
 
@@ -237,7 +240,11 @@ def test_error_page_moves_on_to_the_next_alternative():
     assert result["visited"] == [IG, IMGINN, KITTYGRAM]
 
 
-@pytest.mark.parametrize("page", [{"status": 500}, {"status": 429}, {"status": 404}, {"title": "502 Bad Gateway", "body": "nginx"}])
+@pytest.mark.parametrize("page", [
+    {"status": 500}, {"status": 429}, {"status": 404}, {"status": 451}, {"title": "502 Bad Gateway", "body": "nginx"},
+    # XCancel's page since Dec 2026, also when served with a 200.
+    {"title": "XCancel service is suspended.", "body": "Unfortunately, we are required to suspend this service."},
+])
 def test_error_status_or_title_moves_on(page):
     assert run_landing("instagram", IG, {"https://imginn.com": page})["visited"] == [IG, IMGINN, KITTYGRAM]
 
@@ -288,3 +295,16 @@ def test_direct_mode_skips_checks_even_for_a_provider_known_down():
     assert run_landing("instagram", IG, {}, down={"https://imginn.com": 0}, saved=saved)["visited"] == [IG, IMGINN]
     # The default mode skips the provider that is down.
     assert run_landing("instagram", IG, {}, down={"https://imginn.com": 0})["visited"] == [IG, KITTYGRAM]
+
+
+def test_slow_provider_is_skipped_for_a_faster_one_but_not_cached_as_down():
+    """Xitter often answers after the check's time limit; a suspended XCancel answers 451 at once."""
+    result = run_failover("twitter", "https://x.com/nasa", {"https://xitter.cf": -1, "https://xcancel.com": 451})
+    assert result["target"] == "https://nitter.net/nasa"
+    health = json.loads(result["store"])
+    assert "https://xitter.cf" not in health and health["https://xcancel.com"]["up"] is False
+
+
+def test_slow_provider_is_used_when_nothing_else_answers():
+    down = {"https://xitter.cf": -1, "https://xcancel.com": 451, "https://nitter.net": 503, "https://fastsi.de": 0}
+    assert run_failover("twitter", "https://x.com/nasa", down)["target"] == "https://xitter.cf/nasa"
