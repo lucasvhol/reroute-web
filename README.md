@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon.svg" alt="Reroute Web" width="112" height="112">
+<img src="assets/icon.svg?v=faf5abf" alt="Reroute Web" width="112" height="112">
 
 # Reroute Web
 
