@@ -203,7 +203,9 @@ const GM = {
     let target = null;
     const listeners = {};
     const document = { referrer, readyState: 'loading', title: page.title ?? 'A page',
-      body: { innerText: page.body ?? 'Content. '.repeat(500) }, addEventListener: (type, fn) => { listeners[type] = fn; } };
+      body: { innerText: page.body ?? 'Content. '.repeat(500) }, addEventListener: (type, fn) => { listeners[type] = fn; },
+      // Pages are viewers with navigation unless they say otherwise.
+      querySelector: () => ((page.viewer ?? true) ? {} : null) };
     const window = { addEventListener: (type, fn) => { listeners[`window:${type}`] = fn; } };
     const location = { href: url, replace: next => { target = next; }, assign: next => { target = next; } };
     const performance = { getEntriesByType: () => [{ responseStatus: page.status ?? 200 }] };
@@ -267,6 +269,34 @@ def test_forwarded_alternative_is_followed_by_referrer():
 def test_long_page_mentioning_an_error_is_content():
     body = "A post about a server error, please try again later. " + "More text. " * 300
     assert run_landing("instagram", IG, {"https://imginn.com": {"body": body}})["visited"] == [IG, IMGINN]
+
+
+# nitter.net's notice, served in place of every page at times since Oct 2026.
+NITTER_NOTICE = {
+    "title": "nitter.net",
+    "body": "UPDATE Oct 10th. On 24 August 2026 X Corp. sent cease and desist letters demanding a permanent "
+    "takedown of Nitter instances and the project's repository. " + "Donate: bc1qexample. " * 80,
+    "viewer": False,
+}
+TWEET = "https://x.com/nasa/status/1"
+
+
+def test_shutdown_notice_moves_on_and_marks_the_provider_down():
+    down = {"https://xitter.cf": 0, "https://xcancel.com": 451}
+    result = run_landing("twitter", TWEET, {"https://nitter.net": NITTER_NOTICE}, down=down)
+    assert result["visited"] == [TWEET, "https://nitter.net/nasa/status/1", "https://fastsi.de/shitter/nasa/status/1"]
+    assert result["health"]["https://nitter.net"]["up"] is False
+
+
+def test_shutdown_notice_everywhere_goes_back_to_the_original():
+    pages = {"https://nitter.net": NITTER_NOTICE, "https://fastsi.de": NITTER_NOTICE}
+    down = {"https://xitter.cf": 0, "https://xcancel.com": 451}
+    assert run_landing("twitter", TWEET, pages, down=down)["visited"][-1] == TWEET
+
+
+def test_post_about_the_shutdown_is_content():
+    page = {**NITTER_NOTICE, "viewer": True}
+    assert run_landing("twitter", TWEET, {"https://xitter.cf": page})["visited"] == [TWEET, "https://xitter.cf/nasa/status/1"]
 
 
 def test_pages_not_reached_through_a_redirect_are_left_alone():

@@ -283,7 +283,7 @@ AdGuard uses native `$urltransform` rules for URL rewriting (with trusted JavaSc
 
 Userscripts and uBlock Origin check every applicable provider's home page at the same time (the visited URL is not sent) and go to the first one in order that answers, without waiting for slower ones further down the list. Answers are cached for a while, so repeat visits leave at once. If none is available, the original page is retained.
 
-Userscripts with backups also run on the providers' pages. When the page you land on shows a server error, a rate limit or a missing page (an HTTP 5xx, 429, 404 or 410 status, or a short page that says so, such as Imginn's "Server error, please try again later"), the script moves on to the next provider, and after the last one goes back to the original page and leaves it alone. This needs the manager's shared storage, so it is not available in uBlock Origin.
+Userscripts with backups also run on the providers' pages. When the page you land on shows a server error, a rate limit or a missing page (an HTTP 5xx, 429, 404 or 410 status, or a short page that says so, such as Imginn's "Server error, please try again later"), or a notice that the whole service is offline after a legal demand (such as the one nitter.net shows at times), the script moves on to the next provider, and after the last one goes back to the original page and leaves it alone. This needs the manager's shared storage, so it is not available in uBlock Origin.
 
 In the all-in-one userscript, **⚙ Reroute Web settings → Fallback** changes this for every site:
 
@@ -313,7 +313,7 @@ In the all-in-one userscript, **⚙ Reroute Web settings → Fallback** changes 
 - A `HEAD` request targets the provider's homepage, not the content URL.
 - Each probe can take up to four seconds. Successful results are cached for 30 minutes; failures for 10 minutes, per original site in local storage.
 - Userscript managers can report HTTP status: network failures and HTTP 404, 410, 429, 451 and 5xx responses are treated as unavailable. A provider that does not answer within the time limit counts as slow, not down: a faster alternative wins, but if nothing else answers the first slow one is still tried, and it is not remembered as down. uBlock Origin uses a no-CORS reachability probe, so it cannot reliably distinguish error statuses.
-- A reachable provider may still be rate-limited upstream or display an error page; the probe does not verify content availability.
+- A reachable provider may still be rate-limited upstream or display an error page or a shutdown notice; the probe does not verify content availability. A userscript that lands on a shutdown notice remembers that provider as down for 10 minutes.
 - AdGuard filters do not perform these runtime probes. Switch subscriptions manually or use the corresponding userscript.
 
 </details>

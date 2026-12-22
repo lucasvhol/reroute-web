@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - telegram
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.3
+// @version      1.8.4
 // @description  Redirects Telegram to Telegram web preview.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -32,9 +32,9 @@
 // while. When every alternative is down, the original page is kept.
 //
 // Where the userscript manager shares storage across sites (GM_getValue/GM_setValue), the script
-// also runs on the alternatives' pages and checks the page it lands on. A server error, a rate limit
-// or a missing page there sends the user on to the next alternative, and after the last one back to
-// the original page, which is then kept.
+// also runs on the alternatives' pages and checks the page it lands on. A server error, a rate limit,
+// a missing page or a shutdown notice there sends the user on to the next alternative, and after the
+// last one back to the original page, which is then kept.
 //
 // The all-in-one userscript's settings panel stores the fallback mode under "fallback":
 //   all      try every alternative in turn, then the original page (default)
@@ -359,6 +359,11 @@
     'page not found', 'not found', 'instance (?:is )?(?:down|unavailable)', 'error 5\\d\\d',
     'service (?:is )?(?:suspended|discontinued|shut ?down)', 'unavailable for legal reasons',
   ].join('|'), 'i');
+  // A notice that the whole service is offline for legal reasons, such as nitter.net's since the X Corp.
+  // letters, is served in place of every page and can be longer than an error page. Posts and articles
+  // discuss the same subject, so it only counts on a page without the parts every working viewer has.
+  const NOTICE_TEXT = /cease[\s-]+and[\s-]+desist|permanent\s+takedown/i;
+  const VIEWER_PARTS = 'nav, form, input, article, video';
   const statusOf = () => {
     try {
       const entry = performance.getEntriesByType('navigation')[0];
@@ -368,9 +373,14 @@
     }
   };
   const failedStatus = downStatus;
+  const bodyText = () => (document.body ? document.body.innerText || document.body.textContent || '' : '').trim();
+  const isShutdownNotice = () => {
+    const body = bodyText();
+    return body.length < 5000 && NOTICE_TEXT.test(body) && !document.querySelector(VIEWER_PARTS);
+  };
   const looksBroken = () => {
-    if (failedStatus(statusOf())) return true;
-    const body = (document.body ? document.body.innerText || document.body.textContent || '' : '').trim();
+    if (failedStatus(statusOf()) || isShutdownNotice()) return true;
+    const body = bodyText();
     if (body.length < 3000 && ERROR_TEXT.test(document.title || '')) return true;
     return body.length < 600 && ERROR_TEXT.test(body);
   };
@@ -385,7 +395,7 @@
   // else back to the original page.
   const moveOn = (key, entry) => {
     const status = statusOf();
-    if (status >= 500 || status === 429 || status === 451) remember(originOf(location.href), false);
+    if (status >= 500 || status === 429 || status === 451 || isShutdownNotice()) remember(originOf(location.href), false);
     const rest = entry.rest.filter(url => !isDown(originOf(url)));
     endChain(key);
     if (rest.length) {

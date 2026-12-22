@@ -1,6 +1,6 @@
 ! Title: Reroute Web (experimental) - tiktok-einzz (uBlock Origin)
 ! Description: Redirects TikTok to EinzzTools. Backups: ExportTok.
-! Version: 1.8.3
+! Version: 1.8.4
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT
