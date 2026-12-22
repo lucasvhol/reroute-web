@@ -163,6 +163,19 @@ def test_failover_cache_skips_known_states():
     assert run_failover("twitter", "https://x.com/nasa", {}, stale)["target"] == "https://xitter.cf/nasa"
 
 
+def test_momentary_failure_is_checked_again_after_a_minute():
+    import time
+
+    url, down = "https://x.com/nasa", {"https://xitter.cf": 503, "https://xcancel.com": 451}
+    health = json.loads(run_failover("twitter", url, down)["store"])
+    assert health["https://xitter.cf"]["brief"] is True and "brief" not in health["https://xcancel.com"]
+    two_minutes_ago = int(time.time() * 1000) - 2 * 60 * 1000
+    stored = {origin: {**health[origin], "at": two_minutes_ago} for origin in down}
+    result = run_failover("twitter", url, {}, stored)
+    assert result["target"] == "https://xitter.cf/nasa"
+    assert "https://xitter.cf/" in result["probed"] and "https://xcancel.com/" not in result["probed"]
+
+
 def test_fallback_skips_providers_that_cannot_serve_the_route():
     # ProxiTok needs a username, so @/video/ID links have no backup and go to ExportTok unprobed.
     result = run_failover("tiktok", "https://www.tiktok.com/@/video/123", {"https://exporttok.com": 0})
@@ -175,7 +188,9 @@ def test_fallback_skips_providers_that_cannot_serve_the_route():
 
 # Follows one tab through page loads, with the manager's shared storage. `pages` maps an origin to how
 # its pages answer: {"status", "title", "body", "forward"} ("forward" is where the provider sends the
-# browser on, as Fastside does). Home page probes answer with `down[origin]` (0 = network error, default 200).
+# browser on, as Fastside does). Home page probes answer with `down[origin]`: a status
+# or [status, headers] (0 = network error, -1 = no answer in time, default 200). A page with "check" is a Cloudflare
+# browser check, which loads `check` in its place once passed.
 LANDING_RUNNER = r"""
 const vm = require('node:vm');
 const [script, start, pagesJson, downJson, savedJson] = process.argv.slice(1);
@@ -186,7 +201,9 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const GM = {
   xmlHttpRequest: ({ url, onload, onerror }) => {
     const origin = new URL(url).origin;
-    setTimeout(() => (down[origin] === 0 ? onerror() : onload({ status: down[origin] ?? 200 })), 1);
+    const [status, responseHeaders = ''] = [down[origin] ?? 200].flat();
+    if (status === -1) return;
+    setTimeout(() => (status === 0 ? onerror() : onload({ status, responseHeaders })), 1);
   },
 };
 (async () => {
@@ -202,7 +219,8 @@ const GM = {
     }
     let target = null;
     const listeners = {};
-    const document = { referrer, readyState: 'loading', title: page.title ?? 'A page',
+    const scripts = page.check ? [{ textContent: 'window._cf_chl_opt = {}' }] : [];
+    const document = { referrer, scripts, readyState: 'loading', title: page.title ?? 'A page',
       body: { innerText: page.body ?? 'Content. '.repeat(500) }, addEventListener: (type, fn) => { listeners[type] = fn; },
       // Pages are viewers with navigation unless they say otherwise.
       querySelector: () => ((page.viewer ?? true) ? {} : null) };
@@ -216,6 +234,11 @@ const GM = {
     if (target === null && listeners.DOMContentLoaded) listeners.DOMContentLoaded();
     if (target === null && listeners['window:load']) listeners['window:load']();
     await sleep(target === null ? 550 : 0);
+    if (target === null && Object.values(down).includes(-1)) await sleep(1200);
+    if (target === null && page.check) {
+      pages[new URL(url).origin] = page.check;
+      target = url;
+    }
     if (target === null) break;
     referrer = `${new URL(url).origin}/`;
     visited.push(target);
@@ -333,6 +356,45 @@ def test_slow_provider_is_skipped_for_a_faster_one_but_not_cached_as_down():
     assert result["target"] == "https://nitter.net/nasa"
     health = json.loads(result["store"])
     assert "https://xitter.cf" not in health and health["https://xcancel.com"]["up"] is False
+
+
+XITTER = "https://xitter.cf/nasa/status/1"
+NITTER = "https://nitter.net/nasa/status/1"
+OTHERS_DOWN = {"https://xcancel.com": 451}
+
+
+@pytest.mark.parametrize("status", [403, 429, 503])
+def test_cloudflare_check_on_the_home_page_is_not_an_outage(status):
+    down = {"https://xitter.cf": [status, "server: cloudflare\r\ncf-mitigated: challenge\r\n"], **OTHERS_DOWN}
+    result = run_landing("twitter", TWEET, {}, down=down)
+    assert result["visited"] == [TWEET, XITTER]
+    assert result["health"]["https://xitter.cf"]["up"] is True
+
+
+@pytest.mark.parametrize("status", [403, 429, 503])
+def test_cloudflare_check_page_is_left_for_the_user(status):
+    check = {"status": status, "title": "Just a moment...", "body": "Verifying you are human.", "check": {}}
+    result = run_landing("twitter", TWEET, {"https://xitter.cf": check}, down=OTHERS_DOWN)
+    assert result["visited"] == [TWEET, XITTER, XITTER]
+    assert result["health"]["https://xitter.cf"]["up"] is True
+
+
+def test_page_that_is_broken_after_the_check_still_moves_on():
+    check = {"status": 403, "title": "Just a moment...", "body": "", "check": {"status": 502}}
+    result = run_landing("twitter", TWEET, {"https://xitter.cf": check}, down=OTHERS_DOWN)
+    assert result["visited"] == [TWEET, XITTER, XITTER, NITTER]
+
+
+def test_real_rate_limit_still_moves_on():
+    result = run_landing("twitter", TWEET, {"https://xitter.cf": {"status": 429}}, down=OTHERS_DOWN)
+    assert result["visited"] == [TWEET, XITTER, NITTER]
+
+
+def test_slow_provider_is_tried_after_a_faster_one_that_is_broken():
+    saved = {"fallback": {"mode": "all", "timeout": 1000}}
+    down = {"https://xitter.cf": -1, **OTHERS_DOWN}
+    result = run_landing("twitter", TWEET, {"https://nitter.net": NITTER_NOTICE}, down=down, saved=saved)
+    assert result["visited"] == [TWEET, NITTER, XITTER]
 
 
 def test_slow_provider_is_used_when_nothing_else_answers():
