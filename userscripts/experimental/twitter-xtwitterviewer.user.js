@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - twitter-xtwitterviewer
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.4
+// @version      1.8.5
 // @description  Redirects X / Twitter to xTwitterViewer. Backups: XCancel, nitter.net.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -167,10 +167,13 @@
   }));
   const UP_TTL = 30 * 60 * 1000;
   const DOWN_TTL = 10 * 60 * 1000;
+  // A failed request, a rate limit or a server error is often over a moment later.
+  const BRIEF_TTL = 60 * 1000;
   const STORE = 'reroute-web:health';
   const CHAIN = 'reroute-web:chain';
   const KEEP = 'reroute-web:keep';
   const CHAIN_TTL = 60 * 1000;
+  const CHECK_TTL = 5 * 60 * 1000;
   const originOf = url => {
     const match = /^https?:\/\/[^/?#]+/i.exec(String(url));
     return match ? match[0].toLowerCase() : '';
@@ -239,8 +242,8 @@
   })();
   // ---------------------------------------------------------- health cache
   const health = load(STORE) || {};
-  const remember = (origin, up) => {
-    health[origin] = { up, at: Date.now() };
+  const remember = (origin, up, brief = false) => {
+    health[origin] = { up, at: Date.now(), ...(brief && { brief }) };
     for (const [key, entry] of Object.entries(health)) {
       if (!entry || Date.now() - entry.at > UP_TTL) delete health[key];
     }
@@ -248,7 +251,9 @@
   };
   const known = (origin, up) => {
     const entry = health[origin];
-    return Boolean(entry) && entry.up === up && Date.now() - entry.at < (up ? UP_TTL : DOWN_TTL);
+    if (!entry || entry.up !== up) return false;
+    const downTtl = entry.brief ? BRIEF_TTL : DOWN_TTL;
+    return Date.now() - entry.at < (up ? UP_TTL : downTtl);
   };
   const isDown = origin => known(origin, false);
   // ----------------------------------------------------------------- probe
@@ -267,9 +272,13 @@
       blockedByPolicy.add(originOf(event.blockedURI));
     }, true);
   }
-  // Resolves true (up), false (down) or 'slow' (no answer in time). A slow provider is not cached as
-  // down: busy instances such as Xitter often answer a moment later.
+  // Resolves true (up), false (down), 'failed' (down, maybe only for a moment) or 'slow' (no answer in
+  // time). A slow provider is not cached as down: busy instances such as Xitter often answer a moment later.
   const downStatus = status => status >= 500 || [404, 410, 429, 451].includes(status);
+  const briefStatus = status => status >= 500 || status === 429;
+  // Cloudflare answers with this header when it wants to check the browser. The provider behind it
+  // works, and the browser passes the check once the page is opened, whatever the status code says.
+  const isChallenge = response => /^cf-mitigated:\s*challenge/im.test(response.responseHeaders || '');
   const probe = url => new Promise(resolve => {
     let settled = false;
     const done = up => {
@@ -285,8 +294,12 @@
         url,
         anonymous: true,
         timeout: settings.timeout,
-        onload: response => done(response.status > 0 && !downStatus(response.status)),
-        onerror: () => done(false),
+        onload: response => {
+          if (isChallenge(response)) return done(true);
+          if (!response.status || briefStatus(response.status)) return done('failed');
+          done(!downStatus(response.status));
+        },
+        onerror: () => done('failed'),
         ontimeout: () => done('slow'),
       });
       return;
@@ -296,7 +309,7 @@
     fetch(url, { method: 'HEAD', mode: 'no-cors', credentials: 'omit', cache: 'no-store', signal: controller.signal })
       .then(() => done(true), () => setTimeout(() => {
         if (controller.signal.aborted) done('slow');
-        else done(blockedByPolicy.has(originOf(url)));
+        else done(blockedByPolicy.has(originOf(url)) || 'failed');
       }, 50));
   });
   const canProbe = Boolean(gmRequest) || canFetch;
@@ -315,10 +328,12 @@
     }
     return list;
   };
-  // Resolves with the index of the first alternative whose provider answers, or -1. Every unknown
-  // provider is checked at the same time, and the answer comes as soon as the ones before it failed.
+  // Resolves with the alternatives to use: the first one whose provider answers, then those still to
+  // try. The list is empty when every provider is down. Every unknown provider is checked at the same
+  // time, and the answer comes as soon as the ones before it failed.
   // When none answers in time but some were only slow, the first slow one is used: the landing check
-  // moves on from it if it really is broken.
+  // moves on from it if it really is broken. A slow one that was passed over comes next in line, so a
+  // preferred provider is still tried when the faster one turns out to be broken.
   const firstUp = urls => new Promise(resolve => {
     const state = urls.map(url => {
       const origin = originOf(url);
@@ -326,17 +341,21 @@
       return isDown(origin) ? false : null;
     });
     let finished = false;
+    const pick = index => {
+      const passedOver = urls.filter((url, i) => i < index && state[i] === 'slow');
+      return index < 0 ? [] : [urls[index], ...passedOver, ...urls.slice(index + 1)];
+    };
     const decide = () => {
       if (finished) return;
       for (let i = 0; i < state.length; i++) {
         if (state[i] === null) return;
         if (state[i] === true) {
           finished = true;
-          return resolve(i);
+          return resolve(pick(i));
         }
       }
       finished = true;
-      resolve(state.indexOf('slow'));
+      resolve(pick(state.indexOf('slow')));
     };
     // Alternatives after the first one known to be up are never needed.
     const needed = state.indexOf(true) < 0 ? state.length : state.indexOf(true);
@@ -346,8 +365,9 @@
       const origin = originOf(urls[i]);
       if (!pending.has(origin)) {
         pending.set(origin, probe(`${origin}/`).then(up => {
-          if (typeof up === 'boolean') remember(origin, up);
-          return up;
+          if (up === 'slow') return up;
+          remember(origin, up === true, up === 'failed');
+          return up === true;
         }));
       }
       pending.get(origin).then(up => {
@@ -368,7 +388,7 @@
     if (urls.length === 1 || settings.mode === 'direct' || !canProbe) {
       return isDown(originOf(urls[0])) && settings.mode !== 'direct' ? fallBack() : navigate(urls[0], urls.slice(1), tweaked);
     }
-    firstUp(urls).then(index => (index < 0 ? fallBack() : navigate(urls[index], urls.slice(index + 1), tweaked)));
+    firstUp(urls).then(([first, ...rest]) => (first ? navigate(first, rest, tweaked) : fallBack()));
   };
   // Whether a page is tweaked or redirected.
   const wants = url => {
@@ -383,14 +403,14 @@
   const chains = () => {
     const all = load(CHAIN) || {};
     for (const [key, entry] of Object.entries(all)) {
-      if (!entry || Date.now() - entry.at > CHAIN_TTL) delete all[key];
+      if (!entry || Date.now() - entry.at > (entry.ttl || CHAIN_TTL)) delete all[key];
     }
     return all;
   };
-  const startChain = (original, target, rest, from = original) => {
+  const startChain = (original, target, rest, from = original, ttl = CHAIN_TTL) => {
     if (!follow) return;
     const all = chains();
-    all[target] = { original, from, rest, at: Date.now() };
+    all[target] = { original, from, rest, at: Date.now(), ttl };
     save(CHAIN, all);
   };
   const findChain = href => {
@@ -439,6 +459,9 @@
     if (body.length < 3000 && ERROR_TEXT.test(document.title || '')) return true;
     return body.length < 600 && ERROR_TEXT.test(body);
   };
+  // Cloudflare's check page, which reloads the provider's page once the browser passes. Ordinary pages
+  // can carry Cloudflare scripts too, but only the check page sets these options.
+  const isBotCheck = () => [...(document.scripts || [])].some(script => script.textContent.includes('_cf_chl_opt'));
   const markKeep = url => save(KEEP, { url, at: Date.now() });
   const kept = url => {
     const keep = load(KEEP);
@@ -450,7 +473,8 @@
   // else back to the original page.
   const moveOn = (key, entry) => {
     const status = statusOf();
-    if (status >= 500 || status === 429 || status === 451 || isShutdownNotice()) remember(originOf(location.href), false);
+    if (briefStatus(status)) remember(originOf(location.href), false, true);
+    else if (status === 451 || isShutdownNotice()) remember(originOf(location.href), false);
     const rest = entry.rest.filter(url => !isDown(originOf(url)));
     endChain(key);
     if (rest.length) {
@@ -466,11 +490,20 @@
     const found = findChain(location.href);
     if (!found) return;
     const [key, entry] = found;
-    // The status code is known before the page renders; the page text once it has.
-    if (failedStatus(statusOf())) return moveOn(key, entry);
+    // The status code is known before the page renders; the page text once it has. A 429 or 503 can
+    // also be a bot check, which only the page itself tells.
+    const status = statusOf();
+    if (failedStatus(status) && status !== 429 && status !== 503) return moveOn(key, entry);
     let done = false;
     const inspect = final => {
       if (done) return;
+      if (isBotCheck()) {
+        // Leave the page to the user, and keep the chain for the page that loads after the check.
+        done = true;
+        endChain(key);
+        startChain(entry.original, key, entry.rest, entry.from, CHECK_TTL);
+        return;
+      }
       if (looksBroken()) {
         done = true;
         moveOn(key, entry);

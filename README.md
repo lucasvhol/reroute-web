@@ -311,8 +311,9 @@ In the all-in-one userscript, **⚙ Reroute Web settings → Fallback** changes 
 <summary><b>Health checks, caching and timing</b></summary>
 
 - A `HEAD` request targets the provider's homepage, not the content URL.
-- Each probe can take up to four seconds. Successful results are cached for 30 minutes; failures for 10 minutes, per original site in local storage.
-- Userscript managers can report HTTP status: network failures and HTTP 404, 410, 429, 451 and 5xx responses are treated as unavailable. A provider that does not answer within the time limit counts as slow, not down: a faster alternative wins, but if nothing else answers the first slow one is still tried, and it is not remembered as down. uBlock Origin uses a no-CORS reachability probe, so it cannot reliably distinguish error statuses.
+- Each probe can take up to four seconds. Successful results are cached for 30 minutes; outages such as a suspended or missing service for 10 minutes; failed requests, rate limits and server errors for 1 minute.
+- Userscript managers can report HTTP status: network failures and HTTP 404, 410, 429, 451 and 5xx responses are treated as unavailable. A provider that does not answer within the time limit counts as slow, not down: a faster alternative wins, but if nothing else answers the first slow one is still tried, and it is not remembered as down. If the faster alternative turns out to be broken, a userscript tries the slow one next. uBlock Origin uses a no-CORS reachability probe, so it cannot reliably distinguish error statuses.
+- A Cloudflare browser check is not an outage. Userscripts treat a provider that answers with one as up, leave the check page alone, and go on checking the page that loads after it.
 - A reachable provider may still be rate-limited upstream or display an error page or a shutdown notice; the probe does not verify content availability. A userscript that lands on a shutdown notice remembers that provider as down for 10 minutes.
 - AdGuard filters do not perform these runtime probes. Switch subscriptions manually or use the corresponding userscript.
 

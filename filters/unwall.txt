@@ -1,6 +1,6 @@
 ! Title: Reroute Web - unwall
 ! Description: Redirects News articles to UnWall.
-! Version: 1.6.2
+! Version: 1.6.3
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT
