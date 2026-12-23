@@ -133,7 +133,7 @@ Tweaks rewrite a page to another page of the same site, before any redirect. The
 | YouTube: Open Shorts as normal videos | `youtube.com/shorts/<id>` opens as `youtube.com/watch?v=<id>`, with the normal player, seek bar and quality menu. Channel Shorts tabs (`/@name/shorts`) are left alone. |
 | YouTube: Open Subscriptions instead of Home | The YouTube home page (the logo, the Home button or `youtube.com` itself) opens `youtube.com/feed/subscriptions`. |
 
-With a YouTube redirect on as well, a Short goes straight to the alternative's normal video page. Tweaks are defined under `[tweaks]` in `config/experimental.toml`.
+[UnYouTube Experience](https://github.com/lucasvhol/unyoutube-experience) has the same two options. With both scripts on, only the first one to act redirects the page. With a YouTube redirect on as well, a Short goes straight to the alternative's normal video page. Tweaks are defined under `[tweaks]` in `config/experimental.toml`.
 
 **Article readers:** archive.is and archive.ph are mirrors of the same archive.today service; SMRY and UnWall offer reader-style views. Availability depends on the publisher and the reader. Only access content you are entitled to read.
 

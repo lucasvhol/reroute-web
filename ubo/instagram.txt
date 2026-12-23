@@ -1,6 +1,6 @@
 ! Title: Reroute Web - instagram (uBlock Origin)
 ! Description: Redirects Instagram to Imginn. Backups: KittyGram via Fastside.
-! Version: 1.6.3
+! Version: 1.6.4
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT

@@ -2,7 +2,7 @@
 // @name         Reroute Web - reddit
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.3
+// @version      1.6.4
 // @description  Redirects Reddit to Old Reddit.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -496,7 +496,25 @@
     startChain(original, target, rest);
     location.replace(target);
   };
-  const rewrite = target => location.replace(target);
+  // UnYouTube Experience offers the same YouTube rewrites (Shorts, Home). The first script to rewrite
+  // a page leaves a note in the tab's sessionStorage, and the other then does not navigate again.
+  // Both scripts share this key and format. The note only counts for this page load and target.
+  const CLAIM = 'userscripts:redirect';
+  const CLAIM_TTL = 1500;
+  const claim = target => {
+    try {
+      const page = performance.timeOrigin;
+      const last = JSON.parse(sessionStorage.getItem(CLAIM));
+      if (last && last.target === target && last.page === page && Date.now() - last.at < CLAIM_TTL) return false;
+      sessionStorage.setItem(CLAIM, JSON.stringify({ target, page, at: Date.now() }));
+    } catch {
+      // No sessionStorage: both scripts may navigate, to the same page.
+    }
+    return true;
+  };
+  const rewrite = target => {
+    if (claim(target)) location.replace(target);
+  };
   if (wants(location.href)) {
     if (!kept(location.href) && !cameBack(location.href) && !fromProvider(tweak(location.href))) {
       resolveTarget(location.href, leave, () => {}, rewrite);
@@ -530,7 +548,9 @@
       }, () => {
         keep = destination;
         location.assign(destination);
-      }, target => location.assign(target));
+      }, target => {
+        if (claim(target)) location.assign(target);
+      });
     });
     navigation.addEventListener('navigatesuccess', check);
   } else {
