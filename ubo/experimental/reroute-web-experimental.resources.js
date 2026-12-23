@@ -348,7 +348,21 @@ if (!Object.prototype.hasOwnProperty.call(LISTS, name)) return;
     startChain(original, target, rest);
     location.replace(target);
   };
-  const rewrite = target => location.replace(target);
+  const CLAIM = 'userscripts:redirect';
+  const CLAIM_TTL = 1500;
+  const claim = target => {
+    try {
+      const page = performance.timeOrigin;
+      const last = JSON.parse(sessionStorage.getItem(CLAIM));
+      if (last && last.target === target && last.page === page && Date.now() - last.at < CLAIM_TTL) return false;
+      sessionStorage.setItem(CLAIM, JSON.stringify({ target, page, at: Date.now() }));
+    } catch {
+    }
+    return true;
+  };
+  const rewrite = target => {
+    if (claim(target)) location.replace(target);
+  };
   if (wants(location.href)) {
     if (!kept(location.href) && !cameBack(location.href) && !fromProvider(tweak(location.href))) {
       resolveTarget(location.href, leave, () => {}, rewrite);
@@ -379,7 +393,9 @@ if (!Object.prototype.hasOwnProperty.call(LISTS, name)) return;
       }, () => {
         keep = destination;
         location.assign(destination);
-      }, target => location.assign(target));
+      }, target => {
+        if (claim(target)) location.assign(target);
+      });
     });
     navigation.addEventListener('navigatesuccess', check);
   } else {

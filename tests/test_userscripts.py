@@ -400,3 +400,50 @@ def test_slow_provider_is_tried_after_a_faster_one_that_is_broken():
 def test_slow_provider_is_used_when_nothing_else_answers():
     down = {"https://xitter.cf": -1, "https://xcancel.com": 451, "https://nitter.net": 503, "https://fastsi.de": 0}
     assert run_failover("twitter", "https://x.com/nasa", down)["target"] == "https://xitter.cf/nasa"
+
+
+# ------------------------------------------------------------ shared rewrites
+
+CLAIM_RUNNER = r"""
+const vm = require('node:vm');
+const [file, url, claimJson] = process.argv.slice(1);
+const script = require('node:fs').readFileSync(file, 'utf8');
+const session = new Map(claimJson ? [['userscripts:redirect', claimJson.replace('"NOW"', Date.now())]] : []);
+const sessionStorage = { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, v) };
+const gm = { tweaks: ['youtube-shorts', 'youtube-subscriptions'] };
+const visited = [];
+const go = next => visited.push(next);
+vm.runInNewContext(script, { location: { href: url, replace: go, assign: go }, history: {}, sessionStorage,
+  window: { addEventListener() {} }, performance: { timeOrigin: 1, getEntriesByType: () => [] },
+  GM_getValue: (key, fallback) => gm[key] ?? fallback, GM_setValue() {}, setTimeout, clearTimeout });
+setTimeout(() => process.stdout.write(JSON.stringify({
+  visited, claim: JSON.parse(session.get('userscripts:redirect') ?? 'null') })), 30);
+"""
+SHORT = "https://www.youtube.com/shorts/abcdefghijk"
+WATCH = "https://www.youtube.com/watch?v=abcdefghijk"
+
+
+def run_claim(claim: dict | None) -> dict:
+    # By path: the all-in-one script is longer than a command-line argument may be.
+    script = str(USERSCRIPTS / "all-in-one.user.js")
+    args = [NODE, "-e", CLAIM_RUNNER, script, SHORT, json.dumps(claim) if claim else ""]
+    return json.loads(subprocess.run(args, capture_output=True, text=True, check=True).stdout)
+
+
+def test_rewrite_leaves_a_claim_for_other_scripts():
+    result = run_claim(None)
+    assert result["visited"] == [WATCH]
+    assert result["claim"]["target"] == WATCH and result["claim"]["page"] == 1
+
+
+def test_rewrite_another_script_already_started_is_not_repeated():
+    assert run_claim({"target": WATCH, "page": 1, "at": "NOW"})["visited"] == []
+
+
+@pytest.mark.parametrize("claim", [
+    {"target": WATCH, "page": 0, "at": "NOW"},  # left by an earlier page of this tab
+    {"target": WATCH, "page": 1, "at": 0},
+    {"target": "https://www.youtube.com/feed/subscriptions", "page": 1, "at": "NOW"},
+])
+def test_unrelated_claims_do_not_block_a_rewrite(claim):
+    assert run_claim(claim)["visited"] == [WATCH]
