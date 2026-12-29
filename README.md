@@ -204,13 +204,12 @@ Telegram may send non-channel previews back to the original address. Userscripts
 
 | Provider (FMHY) | Why |
 |---|---|
-| Twitee, xTwitterViewer | No public URL format found for profiles or posts |
-| Urlebird | Video URLs need a title slug the TikTok URL does not contain |
+| Twitee | No public URL format found for profiles or posts |
+| XCancel, nitter.net | Suspended, or replaced by a legal notice, since late 2026 |
 | Tumgik, Tumlook | Blog pages only and could not be verified (Tumgik disallows automated access) |
 | Binternet, PinLite | Pinless covers the same pages with an open-source, multi-instance backend |
 | Materialious, TypeType, Pigeonduck, FocusTube | Single instances; Invidious via Fastside covers YouTube with failover |
 | TwitchUnblock | A player for Twitch itself, not a URL frontend |
-| BskyViewer | Search box only, and Bluesky already shows most profiles without an account |
 | MikuInvidious (Bilibili) | No live public instances in Fastside |
 | Shoelace (Threads) | Discontinued; no frontend for Threads exists |
 | SkunkyArt (DeviantArt), Proxigram (Instagram) | Every instance is down in Fastside |
@@ -294,11 +293,11 @@ In the all-in-one userscript, **⚙ Reroute Web settings → Fallback** changes 
 
 | Provider | Backups, in order |
 |---|---|
-| Xitter | XCancel, nitter.net, Nitter via Fastside |
-| Nitter via Fastside | XCancel, nitter.net, Xitter |
+| Xitter | Nitter (catsarch.com), Nitter (privacyredirect.com), Nitter via Fastside |
+| Nitter via Fastside | Nitter (catsarch.com), Nitter (privacyredirect.com), Xitter |
 | Imginn | KittyGram via Fastside |
 | KittyGram via Fastside | Imginn |
-| ExportTok | ProxiTok via Fastside (not for `@/video/ID` links, which ProxiTok cannot open) |
+| ExportTok | Urlebird |
 | ProxiTok via Fastside | ExportTok |
 | Old Reddit | None, it is Reddit itself |
 | Redlib via Fastside | Old Reddit |
@@ -311,8 +310,8 @@ In the all-in-one userscript, **⚙ Reroute Web settings → Fallback** changes 
 <summary><b>Health checks, caching and timing</b></summary>
 
 - A `HEAD` request targets the provider's homepage, not the content URL.
-- Each probe can take up to four seconds. Successful results are cached for 30 minutes; outages such as a suspended or missing service for 10 minutes; failed requests, rate limits and server errors for 1 minute.
-- Userscript managers can report HTTP status: network failures and HTTP 404, 410, 429, 451 and 5xx responses are treated as unavailable. A provider that does not answer within the time limit counts as slow, not down: a faster alternative wins, but if nothing else answers the first slow one is still tried, and it is not remembered as down. If the faster alternative turns out to be broken, a userscript tries the slow one next. uBlock Origin uses a no-CORS reachability probe, so it cannot reliably distinguish error statuses.
+- Each probe can take up to the time limit set under **Wait for an answer** (2.5 seconds by default). Successful results are cached for 30 minutes; outages such as a suspended or missing service for 10 minutes; failed requests, rate limits and server errors for 1 minute.
+- Userscript managers can report HTTP status: network failures and HTTP 404, 410, 429, 451 and 5xx responses are treated as unavailable. A provider that does not answer within the time limit counts as slow, not down: a faster alternative wins, but if nothing else answers the first slow one is still tried. It is remembered as slow for 5 minutes, so the next pages go to a faster one without waiting for it again. If the faster alternative turns out to be broken, a userscript tries the slow one next. uBlock Origin uses a no-CORS reachability probe, so it cannot reliably distinguish error statuses.
 - A Cloudflare browser check is not an outage. Userscripts treat a provider that answers with one as up, leave the check page alone, and go on checking the page that loads after it.
 - A reachable provider may still be rate-limited upstream or display an error page or a shutdown notice; the probe does not verify content availability. A userscript that lands on a shutdown notice remembers that provider as down for 10 minutes.
 - AdGuard filters do not perform these runtime probes. Switch subscriptions manually or use the corresponding userscript.
@@ -351,7 +350,7 @@ Switch to a matching alternate subscription in the catalog, especially when usin
 <details>
 <summary><b>How can I open the original website?</b></summary>
 
-Disable the matching subscription or script temporarily, or pause AdGuard for the site. With AdGuard, a domain-specific exception such as `@@||example.com^$urltransform` can exclude a website. For Reddit, append `?new_reddit=true` (or `&new_reddit=true` when the URL already has a query).
+With a userscript that has backups, use the alternative's own link to the original page (such as the X icon on Xitter): the script lets it through. Otherwise, disable the matching subscription or script temporarily, or pause AdGuard for the site. With AdGuard, a domain-specific exception such as `@@||example.com^$urltransform` can exclude a website. For Reddit, append `?new_reddit=true` (or `&new_reddit=true` when the URL already has a query).
 
 </details>
 

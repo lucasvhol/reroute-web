@@ -220,9 +220,13 @@
   };
 
   let host = null;
+  let opener = null;
   const close = () => {
     if (host) host.remove();
     host = null;
+    // Back to where the keyboard was on the page.
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+    opener = null;
   };
 
   // A row: name (and an optional note) on the left, its control on the right. `words` feed the search box.
@@ -248,7 +252,7 @@
 
     // ----------------------------------------------------------------- sites
     const siteRow = platform => {
-      const select = h('select', { name: platform.id, title: `${platform.title} redirect` },
+      const select = h('select', { name: platform.id, 'aria-label': `${platform.title} redirect` },
         h('option', { value: '', textContent: 'Off' }),
         ...(platform.stable ? [h('option', { value: platform.stable.group, textContent: platform.stable.name })] : []),
         ...platform.experimental.map(viewer => h('option', { value: viewer.group, textContent: `${viewer.name} \u26a0` })));
@@ -308,7 +312,7 @@
 
     // -------------------------------------------------------------- fallback
     const option = (name, title, note, values) => {
-      const select = h('select', { name: `fallback-${name}`, title },
+      const select = h('select', { name: `fallback-${name}`, 'aria-label': title },
         ...values.map(([value, text]) => h('option', { value, textContent: text })));
       select.addEventListener('change', () => {
         options[name] = select.value;
@@ -414,6 +418,14 @@
       } }, panel);
     backdrop.addEventListener('keydown', event => {
       if (event.key === 'Escape') close();
+      if (event.key !== 'Tab') return;
+      // Tab goes round inside the panel, never to the page behind it.
+      const stops = [...panel.querySelectorAll('button, select, input, textarea')]
+        .filter(node => !node.disabled && node.getClientRects().length > 0);
+      const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+      if (event.target !== edge) return;
+      event.preventDefault();
+      (event.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
     });
     const applyLayout = () => {
       const compact = view.layout === 'compact';
@@ -451,6 +463,7 @@
     }
     refresh();
     show(0);
+    opener = document.activeElement || null;
     host = h('div', { id: 'reroute-web-settings' });
     // The host covers the viewport by itself, so page styles on <body> (transforms, overflow, hidden
     // children) cannot move or hide the panel. Styles set through the CSSOM are allowed by any CSP.

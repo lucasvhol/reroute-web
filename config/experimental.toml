@@ -18,7 +18,7 @@
 #
 # Every provider here comes from https://fmhy.net/social-media-tools. See README "Experimental".
 
-version = "1.8.5"
+version = "1.8.6"
 
 # --------------------------------------------------------------------------- X
 # TwStalker mirrors X's paths (/user, /user/status/ID); checked on a live profile page.
@@ -26,7 +26,7 @@ version = "1.8.5"
 name = "TwStalker"
 home = "https://twstalker.com"
 kind = "Viewer"
-fallbacks = ["xcancel", "nitter"]
+fallbacks = ["nitter-catsarch", "nitter-privacyredirect"]
 routes.status = 'https://twstalker.com/$2'
 routes.profile = 'https://twstalker.com/$2'
 
@@ -45,7 +45,7 @@ routes.profile = 'https://www.sotwe.com/$2'
 name = "xTwitterViewer"
 home = "https://xtwitterviewer.com"
 kind = "Viewer (search box handoff)"
-fallbacks = ["xcancel", "nitter"]
+fallbacks = ["nitter-catsarch", "nitter-privacyredirect"]
 handoff = { input = '#main-input', submit = '#main-action-btn' }
 routes.status = 'https://xtwitterviewer.com/#reroute=https://x.com/$2'
 routes.profile = 'https://xtwitterviewer.com/twitter-profile-viewer#reroute=$2'
@@ -101,18 +101,6 @@ fallbacks = ["exporttok"]
 handoff = { input = 'input[type="text"], input[type="search"], input[type="url"], input:not([type])' }
 routes.video = 'https://www.tikvib.com/#reroute=https://www.tiktok.com/@$2/$3/$4'
 routes.profile = 'https://www.tikvib.com/profile/$2'
-
-# Urlebird links profiles as /user/<user>/ and videos as /video/<slug>-<id>/, where the slug comes
-# from the caption. Its own pages also link captionless videos as /video/<id>/, so the bare ID is
-# used. Photo posts get the same /video/<id>/ path, which is unverified.
-[platforms.tiktok.providers.urlebird]
-name = "Urlebird"
-home = "https://urlebird.com"
-kind = "Viewer"
-fallbacks = ["exporttok"]
-routes.video = 'https://urlebird.com/video/$4/'
-routes.video_nouser = 'https://urlebird.com/video/$3/'
-routes.profile = 'https://urlebird.com/user/$2/'
 
 [platforms.tiktok.providers.peekprofile]
 name = "PeekProfile"
@@ -374,23 +362,12 @@ pattern = '^https?://(www\.|m\.)?<host>/playlist\?(.*&)?list=([A-Za-z0-9_-]+)([&
 name = "Invidious via Fastside"
 home = "https://fastsi.de"
 kind = "Auto-failover across live Invidious instances"
-fallbacks = ["piped"]
+fallbacks = ["invidious-nadeko", "invidious-nerdvpn"]
 routes.watch = 'https://fastsi.de/invidious/watch?v=$3'
 routes.shorts = 'https://fastsi.de/invidious/watch?v=$3'
 routes.short_link = 'https://fastsi.de/invidious/watch?v=$2'
 routes.channel = 'https://fastsi.de/invidious/$2'
 routes.playlist = 'https://fastsi.de/invidious/playlist?list=$3'
-
-# Backup only. Both go through Fastside, so this only helps when every Invidious instance is down;
-# the backup check probes fastsi.de itself, so in practice it rarely triggers.
-[platforms.youtube.providers.piped]
-name = "Piped via Fastside"
-home = "https://fastsi.de"
-kind = "Auto-failover across live Piped instances"
-routes.watch = 'https://fastsi.de/piped/watch?v=$3'
-routes.shorts = 'https://fastsi.de/piped/watch?v=$3'
-routes.short_link = 'https://fastsi.de/piped/watch?v=$2'
-routes.playlist = 'https://fastsi.de/piped/playlist?list=$3'
 
 # Invidious instances from the official list (https://docs.invidious.io/instances/, Dec 20 2026), in its
 # order (oldest first); all four also pass Fastside's health check. Invidious serves YouTube's own paths

@@ -456,6 +456,12 @@ def script_code(rules: str, handoff: dict[str, dict]) -> str:
     return code + handoff_code(handoff) if handoff else code
 
 
+def render_userscript_meta(filter_def: dict) -> str:
+    """The metadata block alone: managers read it to look for updates without loading the whole script."""
+    end = "// ==/UserScript=="
+    return render_userscript(filter_def).split(end)[0] + end + "\n"
+
+
 def render_userscript(filter_def: dict) -> str:
     name = filter_def["name"]
     url = f"{RAW}/userscripts/{subdir(filter_def)}{name}.user.js"
@@ -489,7 +495,7 @@ def render_userscript(filter_def: dict) -> str:
         f"// @description  Redirects {describe(filter_def['parts'])}.{describe_fallbacks(filter_def)}{extra}",
         f"// @homepageURL  {HOMEPAGE}",
         f"// @supportURL   {HOMEPAGE}/issues",
-        f"// @updateURL    {url}",
+        f"// @updateURL    {url.removesuffix('.user.js')}.meta.js",
         f"// @downloadURL  {url}",
         f"// @icon         {RAW}/assets/icon.svg",
         "// @license      MIT",
@@ -574,6 +580,7 @@ def outputs() -> dict[Path, str]:
     return {
         **{path: text for path, text in adguard.items() if text is not None},
         **{USERSCRIPTS / f"{subdir(f)}{f['name']}.user.js": render_userscript(f) for f in filters},
+        **{USERSCRIPTS / f"{subdir(f)}{f['name']}.meta.js": render_userscript_meta(f) for f in filters},
         **{UBO / f"{subdir(f)}{f['name']}.txt": render_ubo(f) for f in filters},
         UBO_RESOURCES: render_ubo_resources(),
         UBO_EXPERIMENTAL_RESOURCES: render_ubo_resources(experimental=True),
@@ -589,8 +596,8 @@ def main(argv: list[str] | None = None) -> int:
     existing = [
         *OUT.glob("*.txt"),
         *OUT.glob(f"{EXPERIMENTAL_DIR}/*.txt"),
-        *USERSCRIPTS.glob("*.user.js"),
-        *USERSCRIPTS.glob(f"{EXPERIMENTAL_DIR}/*.user.js"),
+        *USERSCRIPTS.glob("*.js"),
+        *USERSCRIPTS.glob(f"{EXPERIMENTAL_DIR}/*.js"),
         *(p for p in UBO.glob("*") if p.is_file()),
         *UBO.glob(f"{EXPERIMENTAL_DIR}/*"),
     ]
