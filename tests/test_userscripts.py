@@ -140,14 +140,14 @@ def run_failover(name: str, url: str, down: dict[str, int], stored: dict | None 
 
 
 def test_failover_uses_first_provider_that_answers():
-    result = run_failover("twitter", "https://x.com/nasa/status/1", {"https://xitter.cf": 0, "https://xcancel.com": 503})
-    assert result["target"] == "https://nitter.net/nasa/status/1"
+    result = run_failover("twitter", "https://x.com/nasa/status/1", {"https://xitter.cf": 0, "https://nitter.catsarch.com": 503})
+    assert result["target"] == "https://nitter.privacyredirect.com/nasa/status/1"
     # Every alternative is checked at once, and only provider home pages, never the visited URL.
-    assert result["probed"] == ["https://xitter.cf/", "https://xcancel.com/", "https://nitter.net/", "https://fastsi.de/"]
+    assert result["probed"] == ["https://xitter.cf/", "https://nitter.catsarch.com/", "https://nitter.privacyredirect.com/", "https://fastsi.de/"]
 
 
 def test_failover_keeps_original_page_when_every_provider_is_down():
-    down = {"https://xitter.cf": 0, "https://xcancel.com": 0, "https://nitter.net": 429, "https://fastsi.de": 502}
+    down = {"https://xitter.cf": 0, "https://nitter.catsarch.com": 0, "https://nitter.privacyredirect.com": 429, "https://fastsi.de": 502}
     assert run_failover("twitter", "https://x.com/nasa", down)["target"] == "https://x.com/nasa"
 
 
@@ -155,9 +155,9 @@ def test_failover_cache_skips_known_states():
     import time
 
     now = int(time.time() * 1000)
-    stored = {"https://xitter.cf": {"up": False, "at": now}, "https://xcancel.com": {"up": True, "at": now}}
+    stored = {"https://xitter.cf": {"up": False, "at": now}, "https://nitter.catsarch.com": {"up": True, "at": now}}
     result = run_failover("twitter", "https://x.com/nasa", {}, stored)
-    assert result == {**result, "target": "https://xcancel.com/nasa", "probed": []}
+    assert result == {**result, "target": "https://nitter.catsarch.com/nasa", "probed": []}
     # Stale entries are probed again.
     stale = {origin: {**entry, "at": now - 24 * 3600 * 1000} for origin, entry in stored.items()}
     assert run_failover("twitter", "https://x.com/nasa", {}, stale)["target"] == "https://xitter.cf/nasa"
@@ -166,22 +166,22 @@ def test_failover_cache_skips_known_states():
 def test_momentary_failure_is_checked_again_after_a_minute():
     import time
 
-    url, down = "https://x.com/nasa", {"https://xitter.cf": 503, "https://xcancel.com": 451}
+    url, down = "https://x.com/nasa", {"https://xitter.cf": 503, "https://nitter.catsarch.com": 451}
     health = json.loads(run_failover("twitter", url, down)["store"])
-    assert health["https://xitter.cf"]["brief"] is True and "brief" not in health["https://xcancel.com"]
+    assert health["https://xitter.cf"]["brief"] is True and "brief" not in health["https://nitter.catsarch.com"]
     two_minutes_ago = int(time.time() * 1000) - 2 * 60 * 1000
     stored = {origin: {**health[origin], "at": two_minutes_ago} for origin in down}
     result = run_failover("twitter", url, {}, stored)
     assert result["target"] == "https://xitter.cf/nasa"
-    assert "https://xitter.cf/" in result["probed"] and "https://xcancel.com/" not in result["probed"]
+    assert "https://xitter.cf/" in result["probed"] and "https://nitter.catsarch.com/" not in result["probed"]
 
 
 def test_fallback_skips_providers_that_cannot_serve_the_route():
-    # ProxiTok needs a username, so @/video/ID links have no backup and go to ExportTok unprobed.
-    result = run_failover("tiktok", "https://www.tiktok.com/@/video/123", {"https://exporttok.com": 0})
-    assert result == {**result, "target": "https://exporttok.com/tiktok/viewer/@/123", "probed": []}
+    # Sotwe has no post pages, so its backup TwStalker is the only alternative for a post.
+    result = run_failover("experimental/twitter-sotwe", "https://x.com/nasa", {"https://www.sotwe.com": 0})
+    assert result["target"] == "https://twstalker.com/nasa"
     result = run_failover("tiktok", "https://www.tiktok.com/@a/video/123", {"https://exporttok.com": 0})
-    assert result["target"] == "https://fastsi.de/proxitok/@a/video/123"
+    assert result["target"] == "https://urlebird.com/video/123/"
 
 
 # ------------------------------------------------------------- landing checks
@@ -305,15 +305,15 @@ TWEET = "https://x.com/nasa/status/1"
 
 
 def test_shutdown_notice_moves_on_and_marks_the_provider_down():
-    down = {"https://xitter.cf": 0, "https://xcancel.com": 451}
-    result = run_landing("twitter", TWEET, {"https://nitter.net": NITTER_NOTICE}, down=down)
-    assert result["visited"] == [TWEET, "https://nitter.net/nasa/status/1", "https://fastsi.de/shitter/nasa/status/1"]
-    assert result["health"]["https://nitter.net"]["up"] is False
+    down = {"https://xitter.cf": 0, "https://nitter.catsarch.com": 451}
+    result = run_landing("twitter", TWEET, {"https://nitter.privacyredirect.com": NITTER_NOTICE}, down=down)
+    assert result["visited"] == [TWEET, "https://nitter.privacyredirect.com/nasa/status/1", "https://fastsi.de/shitter/nasa/status/1"]
+    assert result["health"]["https://nitter.privacyredirect.com"]["up"] is False
 
 
 def test_shutdown_notice_everywhere_goes_back_to_the_original():
-    pages = {"https://nitter.net": NITTER_NOTICE, "https://fastsi.de": NITTER_NOTICE}
-    down = {"https://xitter.cf": 0, "https://xcancel.com": 451}
+    pages = {"https://nitter.privacyredirect.com": NITTER_NOTICE, "https://fastsi.de": NITTER_NOTICE}
+    down = {"https://xitter.cf": 0, "https://nitter.catsarch.com": 451}
     assert run_landing("twitter", TWEET, pages, down=down)["visited"][-1] == TWEET
 
 
@@ -328,7 +328,7 @@ def test_pages_not_reached_through_a_redirect_are_left_alone():
 
 def test_first_alternative_that_answers_is_used_without_waiting_for_the_rest():
     result = run_landing("twitter", "https://x.com/nasa", {}, down={"https://xitter.cf": 0})
-    assert result["visited"] == ["https://x.com/nasa", "https://xcancel.com/nasa"]
+    assert result["visited"] == ["https://x.com/nasa", "https://nitter.catsarch.com/nasa"]
 
 
 @pytest.mark.parametrize(
@@ -352,15 +352,29 @@ def test_direct_mode_skips_checks_even_for_a_provider_known_down():
 
 def test_slow_provider_is_skipped_for_a_faster_one_but_not_cached_as_down():
     """Xitter often answers after the check's time limit; a suspended XCancel answers 451 at once."""
-    result = run_failover("twitter", "https://x.com/nasa", {"https://xitter.cf": -1, "https://xcancel.com": 451})
-    assert result["target"] == "https://nitter.net/nasa"
+    result = run_failover("twitter", "https://x.com/nasa", {"https://xitter.cf": -1, "https://nitter.catsarch.com": 451})
+    assert result["target"] == "https://nitter.privacyredirect.com/nasa"
     health = json.loads(result["store"])
-    assert "https://xitter.cf" not in health and health["https://xcancel.com"]["up"] is False
+    assert health["https://xitter.cf"]["up"] == "slow" and health["https://nitter.catsarch.com"]["up"] is False
+
+
+def test_provider_remembered_as_slow_is_not_waited_for_again():
+    import time
+
+    now = int(time.time() * 1000)
+    stored = {"https://xitter.cf": {"up": "slow", "at": now}}
+    result = run_failover("twitter", "https://x.com/nasa", {}, stored)
+    assert result["target"] == "https://nitter.catsarch.com/nasa" and "https://xitter.cf/" not in result["probed"]
+    # It is still used when nothing faster is up, and checked again once the memory expires.
+    down = {"https://nitter.catsarch.com": 0, "https://nitter.privacyredirect.com": 0, "https://fastsi.de": 0}
+    assert run_failover("twitter", "https://x.com/nasa", down, stored)["target"] == "https://xitter.cf/nasa"
+    expired = {"https://xitter.cf": {"up": "slow", "at": now - 6 * 60 * 1000}}
+    assert run_failover("twitter", "https://x.com/nasa", {}, expired)["target"] == "https://xitter.cf/nasa"
 
 
 XITTER = "https://xitter.cf/nasa/status/1"
-NITTER = "https://nitter.net/nasa/status/1"
-OTHERS_DOWN = {"https://xcancel.com": 451}
+NITTER = "https://nitter.privacyredirect.com/nasa/status/1"
+OTHERS_DOWN = {"https://nitter.catsarch.com": 451}
 
 
 @pytest.mark.parametrize("status", [403, 429, 503])
@@ -393,13 +407,116 @@ def test_real_rate_limit_still_moves_on():
 def test_slow_provider_is_tried_after_a_faster_one_that_is_broken():
     saved = {"fallback": {"mode": "all", "timeout": 1000}}
     down = {"https://xitter.cf": -1, **OTHERS_DOWN}
-    result = run_landing("twitter", TWEET, {"https://nitter.net": NITTER_NOTICE}, down=down, saved=saved)
+    result = run_landing("twitter", TWEET, {"https://nitter.privacyredirect.com": NITTER_NOTICE}, down=down, saved=saved)
     assert result["visited"] == [TWEET, NITTER, XITTER]
 
 
 def test_slow_provider_is_used_when_nothing_else_answers():
-    down = {"https://xitter.cf": -1, "https://xcancel.com": 451, "https://nitter.net": 503, "https://fastsi.de": 0}
+    down = {"https://xitter.cf": -1, "https://nitter.catsarch.com": 451, "https://nitter.privacyredirect.com": 503, "https://fastsi.de": 0}
     assert run_failover("twitter", "https://x.com/nasa", down)["target"] == "https://xitter.cf/nasa"
+
+
+# ------------------------------------------- staying on the original page
+
+# Loads one page, then fires in-app navigations and link clicks at it. Each step is
+# ["navigate", url, navigationType] or ["click", href]; "went" lists where the script sent the tab.
+STAY_RUNNER = r"""
+const vm = require('node:vm');
+const { script, url, referrer, saved, down, steps } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const gm = new Map(Object.entries(saved));
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const went = [];
+const listeners = {};
+const on = (type, fn) => { listeners[type] = fn; };
+const go = next => went.push(next);
+const location = { href: url, replace: go, assign: go };
+const GM = { xmlHttpRequest: ({ url: probe, onload }) => setTimeout(() => onload({ status: down ? 503 : 200, probe }), 1) };
+(async () => {
+  vm.runInNewContext(script, { location, history: {}, setTimeout, clearTimeout, GM,
+    window: { navigation: { addEventListener: on }, addEventListener() {} },
+    document: { referrer, readyState: 'loading', addEventListener: on, body: { innerText: 'Content. '.repeat(500) },
+      querySelector: () => ({}) },
+    GM_getValue: (key, fallback) => gm.get(key) ?? fallback, GM_setValue: (key, value) => gm.set(key, value) });
+  await sleep(20);
+  const prevented = [];
+  for (const [kind, to, navigationType = 'push'] of steps) {
+    if (kind === 'click') listeners.click({ composedPath: () => [{ tagName: 'A', href: to }] });
+    if (kind === 'up') gm.set('reroute-web:health', { 'https://xitter.cf': { up: true, at: Date.now() } });
+    if (kind !== 'navigate') continue;
+    let stopped = false;
+    listeners.navigate({ cancelable: true, hashChange: false, downloadRequest: null, navigationType,
+      destination: { url: to }, preventDefault: () => { stopped = true; } });
+    prevented.push(stopped);
+    if (!stopped && new URL(to).origin === new URL(location.href).origin) {
+      location.href = to;
+      listeners.navigatesuccess();
+    }
+    await sleep(20);
+  }
+  process.stdout.write(JSON.stringify({ went, prevented, keep: gm.get('reroute-web:keep') ?? null }));
+})();
+"""
+
+
+def run_stay(url: str, steps: list[list[str]], *, referrer: str = "", saved: dict | None = None, down: bool = False, name: str = "twitter") -> dict:
+    payload = {"script": (USERSCRIPTS / f"{name}.user.js").read_text(), "url": url, "steps": steps,
+               "referrer": referrer, "saved": saved or {}, "down": down}
+    completed = subprocess.run([NODE, "-e", STAY_RUNNER], input=json.dumps(payload), capture_output=True, text=True, check=True)
+    return json.loads(completed.stdout)
+
+
+def keep(url: str) -> dict:
+    import time
+
+    return {"reroute-web:keep": {"url": url, "at": int(time.time() * 1000)}}
+
+
+@pytest.mark.parametrize("to", [TWEET, f"{TWEET}?s=20", "https://twitter.com/nasa/status/1"])
+def test_kept_page_may_rewrite_its_own_url(to):
+    """Single-page sites call history.replaceState on load, which used to start an endless loop."""
+    result = run_stay(TWEET, [["navigate", to, "replace"]], saved=keep(TWEET))
+    assert result["went"] == [] and result["prevented"] == [False]
+
+
+def test_kept_page_still_redirects_other_pages():
+    result = run_stay(TWEET, [["navigate", "https://x.com/nasa/status/2"]], saved=keep(TWEET))
+    assert result["went"] == ["https://xitter.cf/nasa/status/2"] and result["prevented"] == [True]
+
+
+def test_kept_page_is_recognised_after_the_site_changed_its_address():
+    assert run_stay(TWEET, [], saved=keep("https://twitter.com/nasa/status/1?ref=1"))["went"] == []
+    assert run_stay("https://x.com/nasa/status/2", [], saved=keep(TWEET))["went"] == ["https://xitter.cf/nasa/status/2"]
+
+
+def test_in_app_pages_are_redirected_after_an_outage():
+    result = run_stay(TWEET, [["up", ""], ["navigate", "https://x.com/nasa/status/2"]], down=True)
+    assert result["went"] == ["https://xitter.cf/nasa/status/2"]
+
+
+@pytest.mark.parametrize("kind", ["click", "navigate"])
+def test_link_to_the_original_of_a_provider_page_is_let_through(kind):
+    for here in ("https://xitter.cf/NASA/status/1", "https://nitter.catsarch.com/nasa/status/1#m"):
+        result = run_stay(here, [[kind, TWEET]])
+        assert result["went"] == [] and result["keep"]["url"] == TWEET
+    # Another post is redirected like any other link.
+    other = run_stay("https://xitter.cf/nasa", [[kind, TWEET]])
+    assert other["keep"] is None and other["went"] == ([XITTER] if kind == "navigate" else [])
+
+
+def test_reddit_links_inside_old_reddit_stay_on_old_reddit():
+    here = "https://old.reddit.com/r/python/comments/abc/title/"
+    result = run_stay(here, [["navigate", "https://www.reddit.com/r/django/"]], name="all-in-one")
+    assert result["went"] == ["https://old.reddit.com/r/django/"]
+    original = "https://www.reddit.com/r/python/comments/abc/title/"
+    assert run_stay(here, [["navigate", original]], name="all-in-one")["went"] == []
+
+
+@pytest.mark.parametrize("name", ["twitter", "all-in-one", "experimental/telegram"])
+def test_update_checks_read_only_the_metadata(name):
+    script = (USERSCRIPTS / f"{name}.user.js").read_text()
+    meta = (USERSCRIPTS / f"{name}.meta.js").read_text()
+    assert script.startswith(meta) and meta.endswith("// ==/UserScript==\n")
+    assert re.search(r"// @updateURL .*/userscripts/" + re.escape(name) + r"\.meta\.js\n", meta)
 
 
 # ------------------------------------------------------------ shared rewrites

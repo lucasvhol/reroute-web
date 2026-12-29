@@ -2,11 +2,11 @@
 // @name         ReRoute Web
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.4.10805
-// @description  Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok; Reddit to Old Reddit; News articles to archive.today (.is). Backups: XCancel, nitter.net, Nitter via Fastside, KittyGram via Fastside, ProxiTok via Fastside, archive.today (.ph), archive.today (.li), archive.today (.md). Choose providers, experimental viewers and site tweaks in Reroute Web settings (userscript menu).
+// @version      1.6.5.10806
+// @description  Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok; Reddit to Old Reddit; News articles to archive.today (.is). Backups: Nitter (catsarch.com), Nitter (privacyredirect.com), Nitter via Fastside, KittyGram via Fastside, Urlebird, archive.today (.ph), archive.today (.li), archive.today (.md). Choose providers, experimental viewers and site tweaks in Reroute Web settings (userscript menu).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
-// @updateURL    https://raw.githubusercontent.com/lucasvhol/reroute-web/main/userscripts/all-in-one.user.js
+// @updateURL    https://raw.githubusercontent.com/lucasvhol/reroute-web/main/userscripts/all-in-one.meta.js
 // @downloadURL  https://raw.githubusercontent.com/lucasvhol/reroute-web/main/userscripts/all-in-one.user.js
 // @icon         https://raw.githubusercontent.com/lucasvhol/reroute-web/main/assets/icon.svg
 // @license      MIT
@@ -108,8 +108,8 @@
 // @match        *://*.urlebird.com/*
 // @match        *://*.twineo.drgns.space/*
 // @match        *://*.twstalker.com/*
-// @match        *://*.xcancel.com/*
-// @match        *://*.nitter.net/*
+// @match        *://*.nitter.catsarch.com/*
+// @match        *://*.nitter.privacyredirect.com/*
 // @match        *://*.sotwe.com/*
 // @match        *://*.xitter.cf/*
 // @match        *://*.archive.is/*
@@ -161,8 +161,8 @@
 // @connect      twineo.drgns.space
 // @connect      peekvoya.com
 // @connect      twstalker.com
-// @connect      xcancel.com
-// @connect      nitter.net
+// @connect      nitter.catsarch.com
+// @connect      nitter.privacyredirect.com
 // @connect      www.sotwe.com
 // @connect      xitter.cf
 // @connect      xtwitterviewer.com
@@ -199,6 +199,8 @@
 // A page that the browser comes back to within a few seconds of being redirected away is kept, so a
 // provider that sends the user straight back (as Telegram does for non-channel previews) cannot
 // cause a loop. A page opened from one of its own providers (its referrer) is kept for the same reason.
+// A kept page stays kept while the site rewrites its own URL, and a link on a provider's page to the
+// original of that same page ("Open on X") opens the original.
 //
 // The all-in-one userscript also passes tweaks, which rewrite a page to another page of the same site
 // (a YouTube Short to its normal video page). They apply first, without any check, and the redirect
@@ -1290,7 +1292,8 @@
   "pattern": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?([?#].*)?$",
   "replace": [
    "https://fastsi.de/invidious/watch?v=$2",
-   "https://fastsi.de/piped/watch?v=$2"
+   "https://inv.nadeko.net/watch?v=$2",
+   "https://invidious.nerdvpn.de/watch?v=$2"
   ],
   "group": "youtube:fastside"
  },
@@ -1532,7 +1535,7 @@
   "pattern": "^https?://(www\\.|m\\.)?tiktok\\.com/@([\\w.-]+)/(video|photo)/([0-9]+)/?([?#].*)?$",
   "replace": [
    "https://exporttok.com/tiktok/viewer/@$2/$4",
-   "https://fastsi.de/proxitok/@$2/video/$4"
+   "https://urlebird.com/video/$4/"
   ],
   "group": "tiktok:exporttok"
  },
@@ -1572,7 +1575,7 @@
   "pattern": "^https?://(www\\.|m\\.)?tiktok\\.com/@([\\w.-]+)/?([?#].*)?$",
   "replace": [
    "https://exporttok.com/tiktok/account/$2",
-   "https://fastsi.de/proxitok/@$2"
+   "https://urlebird.com/user/$2/"
   ],
   "group": "tiktok:exporttok"
  },
@@ -1621,7 +1624,8 @@
   "except": [],
   "pattern": "^https?://(www\\.|m\\.)?tiktok\\.com/@/(video|photo)/([0-9]+)/?([?#].*)?$",
   "replace": [
-   "https://exporttok.com/tiktok/viewer/@/$3"
+   "https://exporttok.com/tiktok/viewer/@/$3",
+   "https://urlebird.com/video/$3/"
   ],
   "group": "tiktok:exporttok"
  },
@@ -1697,7 +1701,9 @@
   "except": [],
   "pattern": "^https?://(www\\.|m\\.)?youtube\\.com/(@[A-Za-z0-9_.-]+|channel/UC[A-Za-z0-9_-]{22})/?([?#].*)?$",
   "replace": [
-   "https://fastsi.de/invidious/$2"
+   "https://fastsi.de/invidious/$2",
+   "https://inv.nadeko.net/$2",
+   "https://invidious.nerdvpn.de/$2"
   ],
   "group": "youtube:fastside"
  },
@@ -1720,7 +1726,8 @@
   "pattern": "^https?://(www\\.|m\\.)?youtube\\.com/(shorts|live)/([A-Za-z0-9_-]{11})/?([?#].*)?$",
   "replace": [
    "https://fastsi.de/invidious/watch?v=$3",
-   "https://fastsi.de/piped/watch?v=$3"
+   "https://inv.nadeko.net/watch?v=$3",
+   "https://invidious.nerdvpn.de/watch?v=$3"
   ],
   "group": "youtube:fastside"
  },
@@ -1743,7 +1750,8 @@
   "pattern": "^https?://(www\\.|m\\.)?youtube\\.com/playlist\\?(.*&)?list=([A-Za-z0-9_-]+)([&#].*)?$",
   "replace": [
    "https://fastsi.de/invidious/playlist?list=$3",
-   "https://fastsi.de/piped/playlist?list=$3"
+   "https://inv.nadeko.net/playlist?list=$3",
+   "https://invidious.nerdvpn.de/playlist?list=$3"
   ],
   "group": "youtube:fastside"
  },
@@ -1766,7 +1774,8 @@
   "pattern": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?(.*&)?v=([A-Za-z0-9_-]{11})([&#].*)?$",
   "replace": [
    "https://fastsi.de/invidious/watch?v=$3",
-   "https://fastsi.de/piped/watch?v=$3"
+   "https://inv.nadeko.net/watch?v=$3",
+   "https://invidious.nerdvpn.de/watch?v=$3"
   ],
   "group": "youtube:fastside"
  },
@@ -1882,8 +1891,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
   "replace": [
    "https://twstalker.com/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2"
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2"
   ],
   "group": "twitter:twstalker"
  },
@@ -1957,8 +1966,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
   "replace": [
    "https://xitter.cf/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2",
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2",
    "https://fastsi.de/shitter/$2"
   ],
   "group": "twitter:xitter"
@@ -1996,8 +2005,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
   "replace": [
    "https://xtwitterviewer.com/twitter-profile-viewer#reroute=$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2"
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2"
   ],
   "group": "twitter:xtwitterviewer"
  },
@@ -2007,8 +2016,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "replace": [
    "https://twstalker.com/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2"
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2"
   ],
   "group": "twitter:twstalker"
  },
@@ -2018,8 +2027,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "replace": [
    "https://xitter.cf/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2",
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2",
    "https://fastsi.de/shitter/$2"
   ],
   "group": "twitter:xitter"
@@ -2030,8 +2039,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "replace": [
    "https://xtwitterviewer.com/#reroute=https://x.com/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2"
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2"
   ],
   "group": "twitter:xtwitterviewer"
  },
@@ -2041,8 +2050,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "replace": [
    "https://xitter.cf/i/status/$2",
-   "https://xcancel.com/i/status/$2",
-   "https://nitter.net/i/status/$2",
+   "https://nitter.catsarch.com/i/status/$2",
+   "https://nitter.privacyredirect.com/i/status/$2",
    "https://fastsi.de/shitter/i/status/$2"
   ],
   "group": "twitter:xitter"
@@ -2080,8 +2089,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
   "replace": [
    "https://twstalker.com/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2"
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2"
   ],
   "group": "twitter:twstalker"
  },
@@ -2155,8 +2164,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
   "replace": [
    "https://xitter.cf/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2",
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2",
    "https://fastsi.de/shitter/$2"
   ],
   "group": "twitter:xitter"
@@ -2194,8 +2203,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+)/?([?#].*)?$",
   "replace": [
    "https://xtwitterviewer.com/twitter-profile-viewer#reroute=$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2"
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2"
   ],
   "group": "twitter:xtwitterviewer"
  },
@@ -2205,8 +2214,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "replace": [
    "https://twstalker.com/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2"
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2"
   ],
   "group": "twitter:twstalker"
  },
@@ -2216,8 +2225,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "replace": [
    "https://xitter.cf/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2",
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2",
    "https://fastsi.de/shitter/$2"
   ],
   "group": "twitter:xitter"
@@ -2228,8 +2237,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/([A-Za-z0-9_]+/status/[0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "replace": [
    "https://xtwitterviewer.com/#reroute=https://x.com/$2",
-   "https://xcancel.com/$2",
-   "https://nitter.net/$2"
+   "https://nitter.catsarch.com/$2",
+   "https://nitter.privacyredirect.com/$2"
   ],
   "group": "twitter:xtwitterviewer"
  },
@@ -2239,8 +2248,8 @@
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "replace": [
    "https://xitter.cf/i/status/$2",
-   "https://xcancel.com/i/status/$2",
-   "https://nitter.net/i/status/$2",
+   "https://nitter.catsarch.com/i/status/$2",
+   "https://nitter.privacyredirect.com/i/status/$2",
    "https://fastsi.de/shitter/i/status/$2"
   ],
   "group": "twitter:xitter"
@@ -3080,9 +3089,13 @@
   };
 
   let host = null;
+  let opener = null;
   const close = () => {
     if (host) host.remove();
     host = null;
+    // Back to where the keyboard was on the page.
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+    opener = null;
   };
 
   // A row: name (and an optional note) on the left, its control on the right. `words` feed the search box.
@@ -3108,7 +3121,7 @@
 
     // ----------------------------------------------------------------- sites
     const siteRow = platform => {
-      const select = h('select', { name: platform.id, title: `${platform.title} redirect` },
+      const select = h('select', { name: platform.id, 'aria-label': `${platform.title} redirect` },
         h('option', { value: '', textContent: 'Off' }),
         ...(platform.stable ? [h('option', { value: platform.stable.group, textContent: platform.stable.name })] : []),
         ...platform.experimental.map(viewer => h('option', { value: viewer.group, textContent: `${viewer.name} \u26a0` })));
@@ -3168,7 +3181,7 @@
 
     // -------------------------------------------------------------- fallback
     const option = (name, title, note, values) => {
-      const select = h('select', { name: `fallback-${name}`, title },
+      const select = h('select', { name: `fallback-${name}`, 'aria-label': title },
         ...values.map(([value, text]) => h('option', { value, textContent: text })));
       select.addEventListener('change', () => {
         options[name] = select.value;
@@ -3274,6 +3287,14 @@
       } }, panel);
     backdrop.addEventListener('keydown', event => {
       if (event.key === 'Escape') close();
+      if (event.key !== 'Tab') return;
+      // Tab goes round inside the panel, never to the page behind it.
+      const stops = [...panel.querySelectorAll('button, select, input, textarea')]
+        .filter(node => !node.disabled && node.getClientRects().length > 0);
+      const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+      if (event.target !== edge) return;
+      event.preventDefault();
+      (event.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
     });
     const applyLayout = () => {
       const compact = view.layout === 'compact';
@@ -3311,6 +3332,7 @@
     }
     refresh();
     show(0);
+    opener = document.activeElement || null;
     host = h('div', { id: 'reroute-web-settings' });
     // The host covers the viewport by itself, so page styles on <body> (transforms, overflow, hidden
     // children) cannot move or hide the panel. Styles set through the CSSOM are allowed by any CSP.
@@ -3360,6 +3382,8 @@
   const DOWN_TTL = 10 * 60 * 1000;
   // A failed request, a rate limit or a server error is often over a moment later.
   const BRIEF_TTL = 60 * 1000;
+  // A provider that missed the time limit is not waited for again until this has passed.
+  const SLOW_TTL = 5 * 60 * 1000;
   const STORE = 'reroute-web:health';
   const CHAIN = 'reroute-web:chain';
   const KEEP = 'reroute-web:keep';
@@ -3432,8 +3456,13 @@
     };
   })();
   // ---------------------------------------------------------- health cache
-  const health = load(STORE) || {};
+  // Read again before each use: other tabs write to it, and an in-app page can stay open for hours.
+  let health = load(STORE) || {};
+  const refreshHealth = () => {
+    health = load(STORE) || health;
+  };
   const remember = (origin, up, brief = false) => {
+    refreshHealth();
     health[origin] = { up, at: Date.now(), ...(brief && { brief }) };
     for (const [key, entry] of Object.entries(health)) {
       if (!entry || Date.now() - entry.at > UP_TTL) delete health[key];
@@ -3443,8 +3472,8 @@
   const known = (origin, up) => {
     const entry = health[origin];
     if (!entry || entry.up !== up) return false;
-    const downTtl = entry.brief ? BRIEF_TTL : DOWN_TTL;
-    return Date.now() - entry.at < (up ? UP_TTL : downTtl);
+    const ttl = up === 'slow' ? SLOW_TTL : up ? UP_TTL : entry.brief ? BRIEF_TTL : DOWN_TTL;
+    return Date.now() - entry.at < ttl;
   };
   const isDown = origin => known(origin, false);
   // ----------------------------------------------------------------- probe
@@ -3465,6 +3494,7 @@
   }
   // Resolves true (up), false (down), 'failed' (down, maybe only for a moment) or 'slow' (no answer in
   // time). A slow provider is not cached as down: busy instances such as Xitter often answer a moment later.
+  // It is remembered as slow, so the next pages do not wait for it again when a faster one is up.
   const downStatus = status => status >= 500 || [404, 410, 429, 451].includes(status);
   const briefStatus = status => status >= 500 || status === 429;
   // Cloudflare answers with this header when it wants to check the browser. The provider behind it
@@ -3529,6 +3559,7 @@
     const state = urls.map(url => {
       const origin = originOf(url);
       if (known(origin, true)) return true;
+      if (known(origin, 'slow')) return 'slow';
       return isDown(origin) ? false : null;
     });
     let finished = false;
@@ -3556,7 +3587,10 @@
       const origin = originOf(urls[i]);
       if (!pending.has(origin)) {
         pending.set(origin, probe(`${origin}/`).then(up => {
-          if (up === 'slow') return up;
+          if (up === 'slow') {
+            remember(origin, 'slow');
+            return up;
+          }
           remember(origin, up === true, up === 'failed');
           return up === true;
         }));
@@ -3572,6 +3606,7 @@
   // it and the page to come back to. When none answers, a tweaked page goes to `local(page)`, and an
   // untweaked one calls `stay()`.
   const resolveTarget = (href, navigate, stay, local = stay) => {
+    refreshHealth();
     const tweaked = tweak(href);
     const fallBack = tweaked === href ? stay : () => local(tweaked);
     const urls = alternativesOf(tweaked);
@@ -3653,10 +3688,19 @@
   // Cloudflare's check page, which reloads the provider's page once the browser passes. Ordinary pages
   // can carry Cloudflare scripts too, but only the check page sets these options.
   const isBotCheck = () => [...(document.scripts || [])].some(script => script.textContent.includes('_cf_chl_opt'));
+  // What a page redirects to, checks aside. Two URLs of one page (twitter.com and x.com, with or without
+  // tracking parameters) lead to the same place.
+  const destinationOf = url => {
+    const tweaked = tweak(url);
+    const result = transform(tweaked, () => false);
+    return result ? result.url : tweaked;
+  };
+  const withoutQuery = url => String(url).split(/[?#]/)[0];
+  const samePage = (a, b) => a === b || destinationOf(a) === destinationOf(b);
   const markKeep = url => save(KEEP, { url, at: Date.now() });
   const kept = url => {
     const keep = load(KEEP);
-    if (!keep || keep.url !== url || Date.now() - keep.at > CHAIN_TTL) return false;
+    if (!keep || !keep.url || Date.now() - keep.at > CHAIN_TTL || !samePage(keep.url, url)) return false;
     save(KEEP, {});
     return true;
   };
@@ -3736,7 +3780,29 @@
       && !rule.except.some(exception => exception.test(url))
       && rule.replace.some(candidate => originOf(candidate) === referrer));
   };
+  // Whether `url` is the original of the provider's page at `here`: the "Open on X" link of a profile
+  // on Xitter, but not a link to another post, which is redirected like any other. Query parameters
+  // the provider adds are ignored; those that name the page (?v=) have to match. A search box viewer's
+  // address does not tell which page it shows, so there every link to its own site is an original.
+  const isOriginalOf = (url, here) => {
+    if (originOf(url) === originOf(here)) return false;
+    const plain = address => withoutQuery(address).replace(/\/+$/, '').toLowerCase();
+    const query = address => (String(address).split('#')[0].split('?')[1] || '').split('&').filter(Boolean);
+    return RULES.some(rule => rule.select.test(url) && !rule.except.some(exception => exception.test(url))
+      && rule.replace.some(replacement => {
+        const target = url.replace(rule.pattern, replacement);
+        if (originOf(target) !== originOf(here)) return false;
+        if (target.includes('#reroute=')) return true;
+        const present = query(here);
+        return plain(target) === plain(here) && query(target).every(part => present.includes(part));
+      }));
+  };
   // ------------------------------------------------------------ navigation
+  // The original page this document stays on: kept on purpose, or still waiting for the checks. Sites
+  // call history.replaceState for the page they are already on, which must not redirect it again.
+  let held = null;
+  const isHeld = (url, replacing = false) => held !== null
+    && (samePage(held, url) || (replacing && withoutQuery(held) === withoutQuery(url)));
   // Page load: leave before the page renders.
   const leave = (target, rest, original = location.href) => {
     markLeaving(location.href);
@@ -3763,19 +3829,37 @@
     if (claim(target)) location.replace(target);
   };
   if (wants(location.href)) {
-    if (!kept(location.href) && !cameBack(location.href) && !fromProvider(tweak(location.href))) {
-      resolveTarget(location.href, leave, () => {}, rewrite);
-      return;
+    const start = location.href;
+    held = start;
+    if (!kept(start) && !cameBack(start) && !fromProvider(tweak(start))) {
+      // The user can move on inside the site while the checks run; that page is then handled on its own.
+      const stillHere = go => (...args) => {
+        if (isHeld(location.href, true)) go(...args);
+      };
+      resolveTarget(start, stillHere(leave), () => {}, stillHere(rewrite));
     }
   } else {
     checkLanding();
   }
   // In-app navigation (X, Instagram, TikTok, Reddit and YouTube are single-page apps). AdGuard
   // only sees page loads, so this goes further than the filter lists on purpose.
-  const check = () => resolveTarget(location.href, leave, () => {}, rewrite);
+  const check = () => {
+    if (!wants(location.href)) held = null;
+    else if (!isHeld(location.href)) resolveTarget(location.href, leave, () => {}, rewrite);
+  };
   const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   const navigation = window.navigation || page.navigation;
   const pageHistory = page.history || history;
+  // Links to the original of a provider's page, in a new tab too: the page that opens is kept.
+  if (shared && typeof document !== 'undefined') {
+    const keepOriginal = event => {
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      const link = path.find(node => node && node.tagName === 'A' && node.href);
+      if (link && isOriginalOf(String(link.href), location.href)) markKeep(String(link.href));
+    };
+    document.addEventListener('click', keepOriginal, true);
+    document.addEventListener('auxclick', keepOriginal, true);
+  }
   if (navigation && typeof navigation.addEventListener === 'function') {
     // Navigation API: works from an isolated content-script world too.
     let keep = null; // a destination whose providers are all down, let through once
@@ -3786,7 +3870,11 @@
         keep = null;
         return;
       }
-      if (!wants(destination)) return;
+      if (!wants(destination) || isHeld(destination, event.navigationType === 'replace')) return;
+      if (isOriginalOf(destination, location.href)) {
+        markKeep(destination);
+        return;
+      }
       event.preventDefault();
       resolveTarget(destination, (target, rest, original) => {
         markLeaving(destination);

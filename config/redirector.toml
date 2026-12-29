@@ -20,7 +20,7 @@
 # (@@||host/segment^$urltransform=...) for that route only. `reserved_patterns`
 # become regex exception rules for that route only.
 
-version = "1.6.4"
+version = "1.6.5"
 
 # --------------------------------------------------------------------------- X
 [platforms.twitter]
@@ -54,7 +54,7 @@ reserved = [
 name = "Xitter"
 home = "https://xitter.cf"
 kind = "Nitter instance"
-fallbacks = ["xcancel", "nitter", "fastside"]
+fallbacks = ["nitter-catsarch", "nitter-privacyredirect", "fastside"]
 routes.status = 'https://xitter.cf/$2'
 routes.web_status = 'https://xitter.cf/i/status/$2'
 routes.profile = 'https://xitter.cf/$2'
@@ -63,27 +63,28 @@ routes.profile = 'https://xitter.cf/$2'
 name = "Nitter via Fastside"
 home = "https://fastsi.de"
 kind = "Auto-failover across live Nitter instances"
-fallbacks = ["xcancel", "nitter", "xitter"]
+fallbacks = ["nitter-catsarch", "nitter-privacyredirect", "xitter"]
 routes.status = 'https://fastsi.de/shitter/$2'
 routes.web_status = 'https://fastsi.de/shitter/i/status/$2'
 routes.profile = 'https://fastsi.de/shitter/$2'
 
-# Backups only: not published as lists of their own.
-[platforms.twitter.providers.xcancel]
-name = "XCancel"
-home = "https://xcancel.com"
+# Backups only: not published as lists of their own. Both pass Fastside's health check (Dec 25 2026).
+# XCancel (suspended) and nitter.net (legal notice on every page) were removed on Dec 29 2026.
+[platforms.twitter.providers.nitter-catsarch]
+name = "Nitter (catsarch.com)"
+home = "https://nitter.catsarch.com"
 kind = "Nitter instance"
-routes.status = 'https://xcancel.com/$2'
-routes.web_status = 'https://xcancel.com/i/status/$2'
-routes.profile = 'https://xcancel.com/$2'
+routes.status = 'https://nitter.catsarch.com/$2'
+routes.web_status = 'https://nitter.catsarch.com/i/status/$2'
+routes.profile = 'https://nitter.catsarch.com/$2'
 
-[platforms.twitter.providers.nitter]
-name = "nitter.net"
-home = "https://nitter.net"
-kind = "Upstream Nitter instance"
-routes.status = 'https://nitter.net/$2'
-routes.web_status = 'https://nitter.net/i/status/$2'
-routes.profile = 'https://nitter.net/$2'
+[platforms.twitter.providers.nitter-privacyredirect]
+name = "Nitter (privacyredirect.com)"
+home = "https://nitter.privacyredirect.com"
+kind = "Nitter instance"
+routes.status = 'https://nitter.privacyredirect.com/$2'
+routes.web_status = 'https://nitter.privacyredirect.com/i/status/$2'
+routes.profile = 'https://nitter.privacyredirect.com/$2'
 
 # ------------------------------------------------------------------- Instagram
 [platforms.instagram]
@@ -150,7 +151,8 @@ pattern = '^https?://(www\.|m\.)?<host>/@([\w.-]+)/?([?#].*)?$'
 name = "ExportTok"
 home = "https://exporttok.com"
 kind = "Viewer"
-fallbacks = ["fastside"]
+# ProxiTok is no backup: every public instance is down (Fastside, Dec 25 2026).
+fallbacks = ["urlebird"]
 routes.video = 'https://exporttok.com/tiktok/viewer/@$2/$4'
 routes.video_nouser = 'https://exporttok.com/tiktok/viewer/@/$3'
 routes.profile = 'https://exporttok.com/tiktok/account/$2'
@@ -163,6 +165,19 @@ fallbacks = ["exporttok"]
 # ProxiTok needs a username, so @/video/<id> links are left on TikTok.
 routes.video = 'https://fastsi.de/proxitok/@$2/video/$4'
 routes.profile = 'https://fastsi.de/proxitok/@$2'
+
+# ExportTok's backup, and an experimental list of its own (tiktok-urlebird).
+# Urlebird links profiles as /user/<user>/ and videos as /video/<slug>-<id>/, where the slug comes
+# from the caption. Its own pages also link captionless videos as /video/<id>/, so the bare ID is
+# used. Photo posts get the same /video/<id>/ path, which is unverified.
+[platforms.tiktok.providers.urlebird]
+name = "Urlebird"
+home = "https://urlebird.com"
+kind = "Viewer"
+fallbacks = ["exporttok"]
+routes.video = 'https://urlebird.com/video/$4/'
+routes.video_nouser = 'https://urlebird.com/video/$3/'
+routes.profile = 'https://urlebird.com/user/$2/'
 
 # ---------------------------------------------------------------------- Reddit
 [platforms.reddit]
