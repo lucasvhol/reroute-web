@@ -2,7 +2,7 @@
 // @name         Reroute Web - twitter-fastside
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.5
+// @version      1.7.0
 // @description  Redirects X / Twitter to Nitter via Fastside. Backups: Nitter (catsarch.com), Nitter (privacyredirect.com), Xitter.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - tiktok-peekprofile
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.6
+// @version      1.9.0
 // @description  Redirects TikTok to PeekProfile. Backups: ExportTok.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

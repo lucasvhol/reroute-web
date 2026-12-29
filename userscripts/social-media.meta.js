@@ -2,7 +2,7 @@
 // @name         Reroute Web - social-media
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.5
+// @version      1.7.0
 // @description  Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok. Backups: Nitter (catsarch.com), Nitter (privacyredirect.com), Nitter via Fastside, KittyGram via Fastside, Urlebird.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

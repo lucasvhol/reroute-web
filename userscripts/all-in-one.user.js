@@ -2,7 +2,7 @@
 // @name         ReRoute Web
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.5.10806
+// @version      1.7.0.10900
 // @description  Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok; Reddit to Old Reddit; News articles to archive.today (.is). Backups: Nitter (catsarch.com), Nitter (privacyredirect.com), Nitter via Fastside, KittyGram via Fastside, Urlebird, archive.today (.ph), archive.today (.li), archive.today (.md). Choose providers, experimental viewers and site tweaks in Reroute Web settings (userscript menu).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -204,7 +204,11 @@
 //
 // The all-in-one userscript also passes tweaks, which rewrite a page to another page of the same site
 // (a YouTube Short to its normal video page). They apply first, without any check, and the redirect
-// rules then see the rewritten URL.
+// rules then see the rewritten URL. Its settings script also passes hooks (all optional):
+//   skip(url)       whether to leave a page alone (paused, or on the user's exceptions list)
+//   trusted         origins never checked: the user's own instances
+//   notice(url, onCancel)  shows that alternatives are being checked; returns a function that hides it
+//   start(api)      called once with { onProvider, original, openOriginal } for the userscript menu
 (() => {
   'use strict';
   const SETUP = (() => {
@@ -222,6 +226,10 @@
   //   "fallback"      { mode, timeout }: what the redirect engine does when an alternative is down
   //   "tweaks"        ids of enabled tweaks
   //   "panel"         { layout, sizes }: the panel's own layout and size, kept without Save
+  //   "instances"     { platform id: { url, on } }: the user's own instances ("My instance")
+  //   "order"         { group: { order, off } }: provider ids of its backups, in order, and those left out
+  //   "exceptions"    addresses that are never redirected, one per item, as typed
+  //   "paused"        time (ms) until which nothing is redirected
   const RULES = [
  {
   "select": "^https?://((www|new|np|m|amp|i|sh)\\.)?reddit\\.com/(.*)$",
@@ -259,6 +267,9 @@
   "pattern": "^https?://((www|new|np|m|amp|i|sh)\\.)?reddit\\.com/(.*)$",
   "replace": [
    "https://old.reddit.com/$3"
+  ],
+  "providers": [
+   "old"
   ],
   "group": "reddit:old"
  },
@@ -308,6 +319,18 @@
    "https://redlib.utilibre.org/$3",
    "https://reddit.jeremyh.xyz/$3"
   ],
+  "providers": [
+   "redlib-catsarch",
+   "redlib-reallyawesome",
+   "redlib-r4fo",
+   "redlib-cowrip",
+   "redlib-nadeko",
+   "redlib-privadency",
+   "redlib-tiekoetter",
+   "redlib-hbubli",
+   "redlib-utilibre",
+   "redlib-jeremyh"
+  ],
   "group": "reddit:redlib-catsarch"
  },
  {
@@ -318,6 +341,9 @@
   "pattern": "^https?://((www|new|np|m|amp|i|sh)\\.)?reddit\\.com/gallery/([A-Za-z0-9]+)/?([?#].*)?$",
   "replace": [
    "https://old.reddit.com/comments/$3"
+  ],
+  "providers": [
+   "old"
   ],
   "group": "reddit:old"
  },
@@ -339,6 +365,18 @@
    "https://redlib.utilibre.org/comments/$3",
    "https://reddit.jeremyh.xyz/comments/$3"
   ],
+  "providers": [
+   "redlib-catsarch",
+   "redlib-reallyawesome",
+   "redlib-r4fo",
+   "redlib-cowrip",
+   "redlib-nadeko",
+   "redlib-privadency",
+   "redlib-tiekoetter",
+   "redlib-hbubli",
+   "redlib-utilibre",
+   "redlib-jeremyh"
+  ],
   "group": "reddit:redlib-catsarch"
  },
  {
@@ -350,6 +388,10 @@
   "replace": [
    "https://fastsi.de/breezewiki/$1/wiki/$2",
    "https://antifandom.com/$1/wiki/$2"
+  ],
+  "providers": [
+   "fastside",
+   "antifandom"
   ],
   "group": "fandom:fastside"
  },
@@ -363,6 +405,10 @@
    "https://fastsi.de/scribe/@$1/$2$3",
    "https://md.vern.cc/@$1/$2$3"
   ],
+  "providers": [
+   "fastside",
+   "libmedium-vern"
+  ],
   "group": "medium:fastside"
  },
  {
@@ -375,6 +421,10 @@
    "https://fastsi.de/priviblur/$1/$3",
    "https://pb.bloat.cat/$1/$3"
   ],
+  "providers": [
+   "fastside",
+   "priviblur-bloat"
+  ],
   "group": "tumblr:fastside"
  },
  {
@@ -385,6 +435,10 @@
    "https://fastsi.de/quetre/$2?lang=$1",
    "https://qr.vern.cc/$2?lang=$1"
   ],
+  "providers": [
+   "fastside",
+   "quetre-vern"
+  ],
   "group": "quora:fastside"
  },
  {
@@ -394,6 +448,10 @@
   "replace": [
    "https://fastsi.de/quetre/$2/$3?lang=$1",
    "https://qr.vern.cc/$2/$3?lang=$1"
+  ],
+  "providers": [
+   "fastside",
+   "quetre-vern"
   ],
   "group": "quora:fastside"
  },
@@ -446,6 +504,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -457,6 +521,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -509,6 +579,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -520,6 +596,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -572,6 +654,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -583,6 +671,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -635,6 +729,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -646,6 +746,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -698,6 +804,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -709,6 +821,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -761,6 +879,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -772,6 +896,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -824,6 +954,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -835,6 +971,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -887,6 +1029,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -898,6 +1046,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -950,6 +1104,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -961,6 +1121,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -1013,6 +1179,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -1024,6 +1196,12 @@
    "https://pinterest.fsky.io/pin/$2",
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
+  ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
   ],
   "group": "pinterest:pinless"
  },
@@ -1076,6 +1254,12 @@
    "https://pinless.nadeko.net/$2/$4",
    "https://pinless.pussthecat.org/$2/$4"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -1088,6 +1272,12 @@
    "https://pinless.nadeko.net/pin/$2",
    "https://pinless.pussthecat.org/pin/$2"
   ],
+  "providers": [
+   "pinless",
+   "pinless-fsky",
+   "pinless-nadeko",
+   "pinless-ptc"
+  ],
   "group": "pinterest:pinless"
  },
  {
@@ -1098,6 +1288,10 @@
    "https://bskyviewer.app/#reroute=https://bsky.app/profile/$2",
    "https://witchsky.app/profile/$2"
   ],
+  "providers": [
+   "bskyviewer",
+   "witchsky"
+  ],
   "group": "bluesky:bskyviewer"
  },
  {
@@ -1106,6 +1300,9 @@
   "pattern": "^https?://(www\\.)?bsky\\.app/profile/([A-Za-z0-9.:_-]+)/?([?#].*)?$",
   "replace": [
    "https://witchsky.app/profile/$2"
+  ],
+  "providers": [
+   "witchsky"
   ],
   "group": "bluesky:witchsky"
  },
@@ -1118,6 +1315,11 @@
    "https://witchsky.app/profile/$2/post/$3",
    "https://skyview.social/?url=https://bsky.app/profile/$2/post/$3"
   ],
+  "providers": [
+   "bskyviewer",
+   "witchsky",
+   "skyview"
+  ],
   "group": "bluesky:bskyviewer"
  },
  {
@@ -1127,6 +1329,10 @@
   "replace": [
    "https://witchsky.app/profile/$2/post/$3",
    "https://skyview.social/?url=https://bsky.app/profile/$2/post/$3"
+  ],
+  "providers": [
+   "witchsky",
+   "skyview"
   ],
   "group": "bluesky:witchsky"
  },
@@ -1138,6 +1344,10 @@
    "https://fastsi.de/dumb/$2",
    "https://dumb.artemislena.eu/$2"
   ],
+  "providers": [
+   "fastside",
+   "dumb-artemislena"
+  ],
   "group": "genius:fastside"
  },
  {
@@ -1147,6 +1357,10 @@
   "replace": [
    "https://fastsi.de/scribe/$2/$3$4",
    "https://md.vern.cc/$2/$3$4"
+  ],
+  "providers": [
+   "fastside",
+   "libmedium-vern"
   ],
   "group": "medium:fastside"
  },
@@ -1158,6 +1372,10 @@
    "https://fastsi.de/pixivfe/$3/$4",
    "https://pixivfe.exozy.me/$3/$4"
   ],
+  "providers": [
+   "fastside",
+   "pixivfe-exozy"
+  ],
   "group": "pixiv:fastside"
  },
  {
@@ -1168,6 +1386,10 @@
    "https://fastsi.de/quetre/$2",
    "https://qr.vern.cc/$2"
   ],
+  "providers": [
+   "fastside",
+   "quetre-vern"
+  ],
   "group": "quora:fastside"
  },
  {
@@ -1177,6 +1399,10 @@
   "replace": [
    "https://fastsi.de/quetre/$2/$3",
    "https://qr.vern.cc/$2/$3"
+  ],
+  "providers": [
+   "fastside",
+   "quetre-vern"
   ],
   "group": "quora:fastside"
  },
@@ -1203,6 +1429,9 @@
   "replace": [
    "https://t.me/s/$2$3"
   ],
+  "providers": [
+   "preview"
+  ],
   "group": "telegram:preview"
  },
  {
@@ -1228,6 +1457,9 @@
   "replace": [
    "https://t.me/s/$2$3"
   ],
+  "providers": [
+   "preview"
+  ],
   "group": "telegram:preview"
  },
  {
@@ -1237,6 +1469,10 @@
   "replace": [
    "https://fastsi.de/soprano/view/$4",
    "https://sp.vern.cc/view/$4"
+  ],
+  "providers": [
+   "fastside",
+   "soprano-vern"
   ],
   "group": "tenor:fastside"
  },
@@ -1284,22 +1520,35 @@
    "https://fastsi.de/priviblur/$2$3",
    "https://pb.bloat.cat/$2$3"
   ],
+  "providers": [
+   "fastside",
+   "priviblur-bloat"
+  ],
   "group": "tumblr:fastside"
  },
  {
   "select": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?([?#].*)?$",
-  "except": [],
+  "except": [
+   "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?\\?([^#]*&)?(t=[0-9hms]+)([&#].*)?$"
+  ],
   "pattern": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?([?#].*)?$",
   "replace": [
    "https://fastsi.de/invidious/watch?v=$2",
    "https://inv.nadeko.net/watch?v=$2",
    "https://invidious.nerdvpn.de/watch?v=$2"
   ],
+  "providers": [
+   "fastside",
+   "invidious-nadeko",
+   "invidious-nerdvpn"
+  ],
   "group": "youtube:fastside"
  },
  {
   "select": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?([?#].*)?$",
-  "except": [],
+  "except": [
+   "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?\\?([^#]*&)?(t=[0-9hms]+)([&#].*)?$"
+  ],
   "pattern": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?([?#].*)?$",
   "replace": [
    "https://inv.nadeko.net/watch?v=$2",
@@ -1307,6 +1556,49 @@
    "https://yt.chocolatemoo53.com/watch?v=$2",
    "https://invidious.tiekoetter.com/watch?v=$2",
    "https://fastsi.de/invidious/watch?v=$2"
+  ],
+  "providers": [
+   "invidious-nadeko",
+   "invidious-nerdvpn",
+   "invidious-chocolatemoo53",
+   "invidious-tiekoetter",
+   "fastside"
+  ],
+  "group": "youtube:invidious-nadeko"
+ },
+ {
+  "select": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?\\?([^#]*&)?(t=[0-9hms]+)([&#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?\\?([^#]*&)?(t=[0-9hms]+)([&#].*)?$",
+  "replace": [
+   "https://fastsi.de/invidious/watch?v=$2&$4",
+   "https://inv.nadeko.net/watch?v=$2&$4",
+   "https://invidious.nerdvpn.de/watch?v=$2&$4"
+  ],
+  "providers": [
+   "fastside",
+   "invidious-nadeko",
+   "invidious-nerdvpn"
+  ],
+  "group": "youtube:fastside"
+ },
+ {
+  "select": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?\\?([^#]*&)?(t=[0-9hms]+)([&#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.)?youtu\\.be/([A-Za-z0-9_-]{11})/?\\?([^#]*&)?(t=[0-9hms]+)([&#].*)?$",
+  "replace": [
+   "https://inv.nadeko.net/watch?v=$2&$4",
+   "https://invidious.nerdvpn.de/watch?v=$2&$4",
+   "https://yt.chocolatemoo53.com/watch?v=$2&$4",
+   "https://invidious.tiekoetter.com/watch?v=$2&$4",
+   "https://fastsi.de/invidious/watch?v=$2&$4"
+  ],
+  "providers": [
+   "invidious-nadeko",
+   "invidious-nerdvpn",
+   "invidious-chocolatemoo53",
+   "invidious-tiekoetter",
+   "fastside"
   ],
   "group": "youtube:invidious-nadeko"
  },
@@ -1318,6 +1610,10 @@
    "https://fastsi.de/biblioreads/$2/$5",
    "https://biblioreads.eu.org/$2/$5"
   ],
+  "providers": [
+   "fastside",
+   "biblioreads-eu"
+  ],
   "group": "goodreads:fastside"
  },
  {
@@ -1327,6 +1623,10 @@
   "replace": [
    "https://fastsi.de/rimgo/$2",
    "https://imgur.artemislena.eu/$2"
+  ],
+  "providers": [
+   "fastside",
+   "rimgo-artemislena"
   ],
   "group": "imgur:fastside"
  },
@@ -1354,6 +1654,10 @@
   "replace": [
    "https://fastsi.de/rimgo/$2",
    "https://imgur.artemislena.eu/$2"
+  ],
+  "providers": [
+   "fastside",
+   "rimgo-artemislena"
   ],
   "group": "imgur:fastside"
  },
@@ -1389,6 +1693,10 @@
    "https://anonyig.com/#reroute=$2",
    "https://imginn.com/$2/"
   ],
+  "providers": [
+   "anonyig",
+   "imginn"
+  ],
   "group": "instagram:anonyig"
  },
  {
@@ -1423,6 +1731,10 @@
    "https://dumpor.io/v/$2/",
    "https://imginn.com/$2/"
   ],
+  "providers": [
+   "dumpor",
+   "imginn"
+  ],
   "group": "instagram:dumpor"
  },
  {
@@ -1456,6 +1768,10 @@
   "replace": [
    "https://imginn.com/$2/",
    "https://fastsi.de/kittygram/$2"
+  ],
+  "providers": [
+   "imginn",
+   "fastside"
   ],
   "group": "instagram:imginn"
  },
@@ -1492,6 +1808,11 @@
    "https://fastsi.de/kittygram/$2",
    "https://imginn.com/$2/"
   ],
+  "providers": [
+   "kittygram",
+   "fastside",
+   "imginn"
+  ],
   "group": "instagram:kittygram"
  },
  {
@@ -1503,6 +1824,10 @@
   "replace": [
    "https://imginn.com/p/$4/",
    "https://fastsi.de/kittygram/p/$4"
+  ],
+  "providers": [
+   "imginn",
+   "fastside"
   ],
   "group": "instagram:imginn"
  },
@@ -1517,6 +1842,11 @@
    "https://fastsi.de/kittygram/p/$4",
    "https://imginn.com/p/$4/"
   ],
+  "providers": [
+   "kittygram",
+   "fastside",
+   "imginn"
+  ],
   "group": "instagram:kittygram"
  },
  {
@@ -1526,6 +1856,10 @@
   "replace": [
    "https://einzzcookie.org/#reroute=https://www.tiktok.com/@$2/$3/$4",
    "https://exporttok.com/tiktok/viewer/@$2/$4"
+  ],
+  "providers": [
+   "einzz",
+   "exporttok"
   ],
   "group": "tiktok:einzz"
  },
@@ -1537,6 +1871,10 @@
    "https://exporttok.com/tiktok/viewer/@$2/$4",
    "https://urlebird.com/video/$4/"
   ],
+  "providers": [
+   "exporttok",
+   "urlebird"
+  ],
   "group": "tiktok:exporttok"
  },
  {
@@ -1546,6 +1884,10 @@
   "replace": [
    "https://urlebird.com/video/$4/",
    "https://exporttok.com/tiktok/viewer/@$2/$4"
+  ],
+  "providers": [
+   "urlebird",
+   "exporttok"
   ],
   "group": "tiktok:urlebird"
  },
@@ -1557,6 +1899,10 @@
    "https://www.tikvib.com/#reroute=https://www.tiktok.com/@$2/$3/$4",
    "https://exporttok.com/tiktok/viewer/@$2/$4"
   ],
+  "providers": [
+   "tikvib",
+   "exporttok"
+  ],
   "group": "tiktok:tikvib"
  },
  {
@@ -1566,6 +1912,10 @@
   "replace": [
    "https://einzzcookie.org/#reroute=@$2",
    "https://exporttok.com/tiktok/account/$2"
+  ],
+  "providers": [
+   "einzz",
+   "exporttok"
   ],
   "group": "tiktok:einzz"
  },
@@ -1577,6 +1927,10 @@
    "https://exporttok.com/tiktok/account/$2",
    "https://urlebird.com/user/$2/"
   ],
+  "providers": [
+   "exporttok",
+   "urlebird"
+  ],
   "group": "tiktok:exporttok"
  },
  {
@@ -1586,6 +1940,10 @@
   "replace": [
    "https://peekprofile.com/#reroute=$2",
    "https://exporttok.com/tiktok/account/$2"
+  ],
+  "providers": [
+   "peekprofile",
+   "exporttok"
   ],
   "group": "tiktok:peekprofile"
  },
@@ -1597,6 +1955,10 @@
    "https://urlebird.com/user/$2/",
    "https://exporttok.com/tiktok/account/$2"
   ],
+  "providers": [
+   "urlebird",
+   "exporttok"
+  ],
   "group": "tiktok:urlebird"
  },
  {
@@ -1606,6 +1968,10 @@
   "replace": [
    "https://www.tikvib.com/profile/$2",
    "https://exporttok.com/tiktok/account/$2"
+  ],
+  "providers": [
+   "tikvib",
+   "exporttok"
   ],
   "group": "tiktok:tikvib"
  },
@@ -1617,6 +1983,10 @@
    "https://einzzcookie.org/#reroute=https://www.tiktok.com/@/$2/$3",
    "https://exporttok.com/tiktok/viewer/@/$3"
   ],
+  "providers": [
+   "einzz",
+   "exporttok"
+  ],
   "group": "tiktok:einzz"
  },
  {
@@ -1627,6 +1997,10 @@
    "https://exporttok.com/tiktok/viewer/@/$3",
    "https://urlebird.com/video/$3/"
   ],
+  "providers": [
+   "exporttok",
+   "urlebird"
+  ],
   "group": "tiktok:exporttok"
  },
  {
@@ -1636,6 +2010,10 @@
   "replace": [
    "https://urlebird.com/video/$3/",
    "https://exporttok.com/tiktok/viewer/@/$3"
+  ],
+  "providers": [
+   "urlebird",
+   "exporttok"
   ],
   "group": "tiktok:urlebird"
  },
@@ -1674,6 +2052,10 @@
    "https://fastsi.de/safetwitch/$2",
    "https://twineo.drgns.space/$2"
   ],
+  "providers": [
+   "fastside",
+   "twineo"
+  ],
   "group": "twitch:fastside"
  },
  {
@@ -1683,6 +2065,10 @@
   "replace": [
    "https://fastsi.de/safetwitch/clip/$2",
    "https://twineo.drgns.space/clip/$2"
+  ],
+  "providers": [
+   "fastside",
+   "twineo"
   ],
   "group": "twitch:fastside"
  },
@@ -1694,6 +2080,10 @@
    "https://fastsi.de/safetwitch/videos/$2",
    "https://twineo.drgns.space/videos/$2"
   ],
+  "providers": [
+   "fastside",
+   "twineo"
+  ],
   "group": "twitch:fastside"
  },
  {
@@ -1704,6 +2094,11 @@
    "https://fastsi.de/invidious/$2",
    "https://inv.nadeko.net/$2",
    "https://invidious.nerdvpn.de/$2"
+  ],
+  "providers": [
+   "fastside",
+   "invidious-nadeko",
+   "invidious-nerdvpn"
   ],
   "group": "youtube:fastside"
  },
@@ -1718,6 +2113,13 @@
    "https://invidious.tiekoetter.com/$2",
    "https://fastsi.de/invidious/$2"
   ],
+  "providers": [
+   "invidious-nadeko",
+   "invidious-nerdvpn",
+   "invidious-chocolatemoo53",
+   "invidious-tiekoetter",
+   "fastside"
+  ],
   "group": "youtube:invidious-nadeko"
  },
  {
@@ -1728,6 +2130,11 @@
    "https://fastsi.de/invidious/watch?v=$3",
    "https://inv.nadeko.net/watch?v=$3",
    "https://invidious.nerdvpn.de/watch?v=$3"
+  ],
+  "providers": [
+   "fastside",
+   "invidious-nadeko",
+   "invidious-nerdvpn"
   ],
   "group": "youtube:fastside"
  },
@@ -1742,6 +2149,13 @@
    "https://invidious.tiekoetter.com/watch?v=$3",
    "https://fastsi.de/invidious/watch?v=$3"
   ],
+  "providers": [
+   "invidious-nadeko",
+   "invidious-nerdvpn",
+   "invidious-chocolatemoo53",
+   "invidious-tiekoetter",
+   "fastside"
+  ],
   "group": "youtube:invidious-nadeko"
  },
  {
@@ -1752,6 +2166,11 @@
    "https://fastsi.de/invidious/playlist?list=$3",
    "https://inv.nadeko.net/playlist?list=$3",
    "https://invidious.nerdvpn.de/playlist?list=$3"
+  ],
+  "providers": [
+   "fastside",
+   "invidious-nadeko",
+   "invidious-nerdvpn"
   ],
   "group": "youtube:fastside"
  },
@@ -1766,22 +2185,38 @@
    "https://invidious.tiekoetter.com/playlist?list=$3",
    "https://fastsi.de/invidious/playlist?list=$3"
   ],
+  "providers": [
+   "invidious-nadeko",
+   "invidious-nerdvpn",
+   "invidious-chocolatemoo53",
+   "invidious-tiekoetter",
+   "fastside"
+  ],
   "group": "youtube:invidious-nadeko"
  },
  {
   "select": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?(.*&)?v=([A-Za-z0-9_-]{11})([&#].*)?$",
-  "except": [],
+  "except": [
+   "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?([^#]*&)?v=([A-Za-z0-9_-]{11})(&[^#]*)?&(t=[0-9hms]+)([&#].*)?$"
+  ],
   "pattern": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?(.*&)?v=([A-Za-z0-9_-]{11})([&#].*)?$",
   "replace": [
    "https://fastsi.de/invidious/watch?v=$3",
    "https://inv.nadeko.net/watch?v=$3",
    "https://invidious.nerdvpn.de/watch?v=$3"
   ],
+  "providers": [
+   "fastside",
+   "invidious-nadeko",
+   "invidious-nerdvpn"
+  ],
   "group": "youtube:fastside"
  },
  {
   "select": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?(.*&)?v=([A-Za-z0-9_-]{11})([&#].*)?$",
-  "except": [],
+  "except": [
+   "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?([^#]*&)?v=([A-Za-z0-9_-]{11})(&[^#]*)?&(t=[0-9hms]+)([&#].*)?$"
+  ],
   "pattern": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?(.*&)?v=([A-Za-z0-9_-]{11})([&#].*)?$",
   "replace": [
    "https://inv.nadeko.net/watch?v=$3",
@@ -1789,6 +2224,49 @@
    "https://yt.chocolatemoo53.com/watch?v=$3",
    "https://invidious.tiekoetter.com/watch?v=$3",
    "https://fastsi.de/invidious/watch?v=$3"
+  ],
+  "providers": [
+   "invidious-nadeko",
+   "invidious-nerdvpn",
+   "invidious-chocolatemoo53",
+   "invidious-tiekoetter",
+   "fastside"
+  ],
+  "group": "youtube:invidious-nadeko"
+ },
+ {
+  "select": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?([^#]*&)?v=([A-Za-z0-9_-]{11})(&[^#]*)?&(t=[0-9hms]+)([&#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?([^#]*&)?v=([A-Za-z0-9_-]{11})(&[^#]*)?&(t=[0-9hms]+)([&#].*)?$",
+  "replace": [
+   "https://fastsi.de/invidious/watch?v=$3&$5",
+   "https://inv.nadeko.net/watch?v=$3&$5",
+   "https://invidious.nerdvpn.de/watch?v=$3&$5"
+  ],
+  "providers": [
+   "fastside",
+   "invidious-nadeko",
+   "invidious-nerdvpn"
+  ],
+  "group": "youtube:fastside"
+ },
+ {
+  "select": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?([^#]*&)?v=([A-Za-z0-9_-]{11})(&[^#]*)?&(t=[0-9hms]+)([&#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|m\\.)?youtube\\.com/watch\\?([^#]*&)?v=([A-Za-z0-9_-]{11})(&[^#]*)?&(t=[0-9hms]+)([&#].*)?$",
+  "replace": [
+   "https://inv.nadeko.net/watch?v=$3&$5",
+   "https://invidious.nerdvpn.de/watch?v=$3&$5",
+   "https://yt.chocolatemoo53.com/watch?v=$3&$5",
+   "https://invidious.tiekoetter.com/watch?v=$3&$5",
+   "https://fastsi.de/invidious/watch?v=$3&$5"
+  ],
+  "providers": [
+   "invidious-nadeko",
+   "invidious-nerdvpn",
+   "invidious-chocolatemoo53",
+   "invidious-tiekoetter",
+   "fastside"
   ],
   "group": "youtube:invidious-nadeko"
  },
@@ -1847,6 +2325,9 @@
   "replace": [
    "https://peekvoya.com/#reroute=https://www.facebook.com/$2"
   ],
+  "providers": [
+   "peekvoya"
+  ],
   "group": "facebook:peekvoya"
  },
  {
@@ -1855,6 +2336,9 @@
   "pattern": "^https?://(www\\.|m\\.|web\\.|mbasic\\.)?facebook\\.com/profile\\.php\\?(.*&)?id=([0-9]+)([&#].*)?$",
   "replace": [
    "https://peekvoya.com/#reroute=$3"
+  ],
+  "providers": [
+   "peekvoya"
   ],
   "group": "facebook:peekvoya"
  },
@@ -1894,6 +2378,11 @@
    "https://nitter.catsarch.com/$2",
    "https://nitter.privacyredirect.com/$2"
   ],
+  "providers": [
+   "twstalker",
+   "nitter-catsarch",
+   "nitter-privacyredirect"
+  ],
   "group": "twitter:twstalker"
  },
  {
@@ -1930,6 +2419,10 @@
   "replace": [
    "https://www.sotwe.com/$2",
    "https://twstalker.com/$2"
+  ],
+  "providers": [
+   "sotwe",
+   "twstalker"
   ],
   "group": "twitter:sotwe"
  },
@@ -1970,6 +2463,12 @@
    "https://nitter.privacyredirect.com/$2",
    "https://fastsi.de/shitter/$2"
   ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
   "group": "twitter:xitter"
  },
  {
@@ -2008,6 +2507,11 @@
    "https://nitter.catsarch.com/$2",
    "https://nitter.privacyredirect.com/$2"
   ],
+  "providers": [
+   "xtwitterviewer",
+   "nitter-catsarch",
+   "nitter-privacyredirect"
+  ],
   "group": "twitter:xtwitterviewer"
  },
  {
@@ -2018,6 +2522,11 @@
    "https://twstalker.com/$2",
    "https://nitter.catsarch.com/$2",
    "https://nitter.privacyredirect.com/$2"
+  ],
+  "providers": [
+   "twstalker",
+   "nitter-catsarch",
+   "nitter-privacyredirect"
   ],
   "group": "twitter:twstalker"
  },
@@ -2031,6 +2540,12 @@
    "https://nitter.privacyredirect.com/$2",
    "https://fastsi.de/shitter/$2"
   ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
   "group": "twitter:xitter"
  },
  {
@@ -2042,7 +2557,30 @@
    "https://nitter.catsarch.com/$2",
    "https://nitter.privacyredirect.com/$2"
   ],
+  "providers": [
+   "xtwitterviewer",
+   "nitter-catsarch",
+   "nitter-privacyredirect"
+  ],
   "group": "twitter:xtwitterviewer"
+ },
+ {
+  "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/hashtag/([^/?#]+)/?([?#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/hashtag/([^/?#]+)/?([?#].*)?$",
+  "replace": [
+   "https://xitter.cf/search?f=tweets&q=%23$2",
+   "https://nitter.catsarch.com/search?f=tweets&q=%23$2",
+   "https://nitter.privacyredirect.com/search?f=tweets&q=%23$2",
+   "https://fastsi.de/shitter/search?f=tweets&q=%23$2"
+  ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
+  "group": "twitter:xitter"
  },
  {
   "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
@@ -2054,6 +2592,30 @@
    "https://nitter.privacyredirect.com/i/status/$2",
    "https://fastsi.de/shitter/i/status/$2"
   ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
+  "group": "twitter:xitter"
+ },
+ {
+  "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/search/?\\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/search/?\\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$",
+  "replace": [
+   "https://xitter.cf/search?f=tweets&q=$3",
+   "https://nitter.catsarch.com/search?f=tweets&q=$3",
+   "https://nitter.privacyredirect.com/search?f=tweets&q=$3",
+   "https://fastsi.de/shitter/search?f=tweets&q=$3"
+  ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
   "group": "twitter:xitter"
  },
  {
@@ -2092,6 +2654,11 @@
    "https://nitter.catsarch.com/$2",
    "https://nitter.privacyredirect.com/$2"
   ],
+  "providers": [
+   "twstalker",
+   "nitter-catsarch",
+   "nitter-privacyredirect"
+  ],
   "group": "twitter:twstalker"
  },
  {
@@ -2128,6 +2695,10 @@
   "replace": [
    "https://www.sotwe.com/$2",
    "https://twstalker.com/$2"
+  ],
+  "providers": [
+   "sotwe",
+   "twstalker"
   ],
   "group": "twitter:sotwe"
  },
@@ -2168,6 +2739,12 @@
    "https://nitter.privacyredirect.com/$2",
    "https://fastsi.de/shitter/$2"
   ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
   "group": "twitter:xitter"
  },
  {
@@ -2206,6 +2783,11 @@
    "https://nitter.catsarch.com/$2",
    "https://nitter.privacyredirect.com/$2"
   ],
+  "providers": [
+   "xtwitterviewer",
+   "nitter-catsarch",
+   "nitter-privacyredirect"
+  ],
   "group": "twitter:xtwitterviewer"
  },
  {
@@ -2216,6 +2798,11 @@
    "https://twstalker.com/$2",
    "https://nitter.catsarch.com/$2",
    "https://nitter.privacyredirect.com/$2"
+  ],
+  "providers": [
+   "twstalker",
+   "nitter-catsarch",
+   "nitter-privacyredirect"
   ],
   "group": "twitter:twstalker"
  },
@@ -2229,6 +2816,12 @@
    "https://nitter.privacyredirect.com/$2",
    "https://fastsi.de/shitter/$2"
   ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
   "group": "twitter:xitter"
  },
  {
@@ -2240,7 +2833,30 @@
    "https://nitter.catsarch.com/$2",
    "https://nitter.privacyredirect.com/$2"
   ],
+  "providers": [
+   "xtwitterviewer",
+   "nitter-catsarch",
+   "nitter-privacyredirect"
+  ],
   "group": "twitter:xtwitterviewer"
+ },
+ {
+  "select": "^https?://(www\\.|mobile\\.)?x\\.com/hashtag/([^/?#]+)/?([?#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/hashtag/([^/?#]+)/?([?#].*)?$",
+  "replace": [
+   "https://xitter.cf/search?f=tweets&q=%23$2",
+   "https://nitter.catsarch.com/search?f=tweets&q=%23$2",
+   "https://nitter.privacyredirect.com/search?f=tweets&q=%23$2",
+   "https://fastsi.de/shitter/search?f=tweets&q=%23$2"
+  ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
+  "group": "twitter:xitter"
  },
  {
   "select": "^https?://(www\\.|mobile\\.)?x\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
@@ -2252,6 +2868,30 @@
    "https://nitter.privacyredirect.com/i/status/$2",
    "https://fastsi.de/shitter/i/status/$2"
   ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
+  "group": "twitter:xitter"
+ },
+ {
+  "select": "^https?://(www\\.|mobile\\.)?x\\.com/search/?\\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/search/?\\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$",
+  "replace": [
+   "https://xitter.cf/search?f=tweets&q=$3",
+   "https://nitter.catsarch.com/search?f=tweets&q=$3",
+   "https://nitter.privacyredirect.com/search?f=tweets&q=$3",
+   "https://fastsi.de/shitter/search?f=tweets&q=$3"
+  ],
+  "providers": [
+   "xitter",
+   "nitter-catsarch",
+   "nitter-privacyredirect",
+   "fastside"
+  ],
   "group": "twitter:xitter"
  },
  {
@@ -2262,6 +2902,10 @@
    "https://fastsi.de/safetwitch/clip/$1",
    "https://twineo.drgns.space/clip/$1"
   ],
+  "providers": [
+   "fastside",
+   "twineo"
+  ],
   "group": "twitch:fastside"
  },
  {
@@ -2271,6 +2915,10 @@
   "replace": [
    "https://fastsi.de/rimgo/$1.$2",
    "https://imgur.artemislena.eu/$1.$2"
+  ],
+  "providers": [
+   "fastside",
+   "rimgo-artemislena"
   ],
   "group": "imgur:fastside"
  },
@@ -2284,6 +2932,12 @@
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
   ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
+  ],
   "group": "articles:archive"
  },
  {
@@ -2295,6 +2949,12 @@
    "https://archive.ph/timegate/http$1",
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
+  ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
   ],
   "group": "articles:archive"
  },
@@ -2308,6 +2968,12 @@
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
   ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
+  ],
   "group": "articles:archive"
  },
  {
@@ -2319,6 +2985,12 @@
    "https://archive.ph/timegate/http$1",
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
+  ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
   ],
   "group": "articles:archive"
  },
@@ -2332,6 +3004,12 @@
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
   ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
+  ],
   "group": "articles:archive"
  },
  {
@@ -2343,6 +3021,12 @@
    "https://archive.ph/timegate/http$1",
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
+  ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
   ],
   "group": "articles:archive"
  },
@@ -2356,6 +3040,12 @@
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
   ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
+  ],
   "group": "articles:archive"
  },
  {
@@ -2367,6 +3057,12 @@
    "https://archive.ph/timegate/http$1",
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
+  ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
   ],
   "group": "articles:archive"
  },
@@ -2380,6 +3076,12 @@
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
   ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
+  ],
   "group": "articles:archive"
  },
  {
@@ -2391,6 +3093,12 @@
    "https://archive.ph/timegate/http$1",
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
+  ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
   ],
   "group": "articles:archive"
  },
@@ -2404,6 +3112,12 @@
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
   ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
+  ],
   "group": "articles:archive"
  },
  {
@@ -2415,6 +3129,12 @@
    "https://archive.ph/timegate/http$1",
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
+  ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
   ],
   "group": "articles:archive"
  },
@@ -2428,6 +3148,12 @@
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
   ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
+  ],
   "group": "articles:archive"
  },
  {
@@ -2440,6 +3166,12 @@
    "https://archive.li/timegate/http$1",
    "https://archive.md/timegate/http$1"
   ],
+  "providers": [
+   "archive",
+   "archive-ph",
+   "archive-li",
+   "archive-md"
+  ],
   "group": "articles:archive"
  }
 ];
@@ -2447,6 +3179,45 @@
  {
   "id": "twitter",
   "title": "X / Twitter",
+  "hosts": [
+   "twitter.com",
+   "x.com"
+  ],
+  "providers": {
+   "xitter": {
+    "name": "Xitter",
+    "home": "https://xitter.cf"
+   },
+   "fastside": {
+    "name": "Nitter via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "nitter-catsarch": {
+    "name": "Nitter (catsarch.com)",
+    "home": "https://nitter.catsarch.com"
+   },
+   "nitter-privacyredirect": {
+    "name": "Nitter (privacyredirect.com)",
+    "home": "https://nitter.privacyredirect.com"
+   },
+   "twstalker": {
+    "name": "TwStalker",
+    "home": "https://twstalker.com"
+   },
+   "sotwe": {
+    "name": "Sotwe",
+    "home": "https://www.sotwe.com"
+   },
+   "xtwitterviewer": {
+    "name": "xTwitterViewer",
+    "home": "https://xtwitterviewer.com"
+   }
+  },
+  "instance": {
+   "software": "Nitter",
+   "group": "twitter:xitter",
+   "prefix": "https://xitter.cf"
+  },
   "stable": {
    "group": "twitter:xitter",
    "name": "Xitter"
@@ -2472,6 +3243,36 @@
  {
   "id": "instagram",
   "title": "Instagram",
+  "hosts": [
+   "instagram.com"
+  ],
+  "providers": {
+   "imginn": {
+    "name": "Imginn",
+    "home": "https://imginn.com"
+   },
+   "fastside": {
+    "name": "KittyGram via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "dumpor": {
+    "name": "Dumpor",
+    "home": "https://dumpor.io"
+   },
+   "anonyig": {
+    "name": "AnonyIG",
+    "home": "https://anonyig.com"
+   },
+   "kittygram": {
+    "name": "KittyGram (kg.meowing.de)",
+    "home": "https://kg.meowing.de"
+   }
+  },
+  "instance": {
+   "software": "KittyGram",
+   "group": "instagram:kittygram",
+   "prefix": "https://kg.meowing.de"
+  },
   "stable": {
    "group": "instagram:imginn",
    "name": "Imginn"
@@ -2497,6 +3298,36 @@
  {
   "id": "tiktok",
   "title": "TikTok",
+  "hosts": [
+   "tiktok.com"
+  ],
+  "providers": {
+   "exporttok": {
+    "name": "ExportTok",
+    "home": "https://exporttok.com"
+   },
+   "fastside": {
+    "name": "ProxiTok via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "urlebird": {
+    "name": "Urlebird",
+    "home": "https://urlebird.com"
+   },
+   "einzz": {
+    "name": "EinzzTools",
+    "home": "https://einzzcookie.org"
+   },
+   "tikvib": {
+    "name": "TikVib",
+    "home": "https://www.tikvib.com"
+   },
+   "peekprofile": {
+    "name": "PeekProfile",
+    "home": "https://peekprofile.com"
+   }
+  },
+  "instance": null,
   "stable": {
    "group": "tiktok:exporttok",
    "name": "ExportTok"
@@ -2527,6 +3358,64 @@
  {
   "id": "reddit",
   "title": "Reddit",
+  "hosts": [
+   "reddit.com"
+  ],
+  "providers": {
+   "old": {
+    "name": "Old Reddit",
+    "home": "https://old.reddit.com"
+   },
+   "fastside": {
+    "name": "Redlib via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "redlib-catsarch": {
+    "name": "Redlib (direct instances)",
+    "home": "https://redlib.catsarch.com"
+   },
+   "redlib-reallyawesome": {
+    "name": "Redlib (redlib.reallyaweso.me)",
+    "home": "https://redlib.reallyaweso.me"
+   },
+   "redlib-r4fo": {
+    "name": "Redlib (redlib.r4fo.com)",
+    "home": "https://redlib.r4fo.com"
+   },
+   "redlib-cowrip": {
+    "name": "Redlib (redlib.cow.rip)",
+    "home": "https://redlib.cow.rip"
+   },
+   "redlib-nadeko": {
+    "name": "Redlib (redlib.nadeko.net)",
+    "home": "https://redlib.nadeko.net"
+   },
+   "redlib-privadency": {
+    "name": "Redlib (redlib.privadency.com)",
+    "home": "https://redlib.privadency.com"
+   },
+   "redlib-tiekoetter": {
+    "name": "Redlib (redlib.tiekoetter.com)",
+    "home": "https://redlib.tiekoetter.com"
+   },
+   "redlib-hbubli": {
+    "name": "Redlib (redlib.hbubli.cc)",
+    "home": "https://redlib.hbubli.cc"
+   },
+   "redlib-utilibre": {
+    "name": "Redlib (redlib.utilibre.org)",
+    "home": "https://redlib.utilibre.org"
+   },
+   "redlib-jeremyh": {
+    "name": "Redlib (reddit.jeremyh.xyz)",
+    "home": "https://reddit.jeremyh.xyz"
+   }
+  },
+  "instance": {
+   "software": "Redlib",
+   "group": "reddit:redlib-catsarch",
+   "prefix": "https://redlib.catsarch.com"
+  },
   "stable": {
    "group": "reddit:old",
    "name": "Old Reddit"
@@ -2542,6 +3431,49 @@
  {
   "id": "articles",
   "title": "News articles",
+  "hosts": [
+   "folha.uol.com.br",
+   "oglobo.globo.com",
+   "valor.globo.com",
+   "nytimes.com",
+   "bloomberg.com",
+   "ft.com",
+   "economist.com",
+   "wired.com",
+   "theatlantic.com",
+   "scientificamerican.com",
+   "hbr.org",
+   "washingtonpost.com",
+   "telegraph.co.uk",
+   "fortune.com"
+  ],
+  "providers": {
+   "archive": {
+    "name": "archive.today (.is)",
+    "home": "https://archive.is"
+   },
+   "archive-ph": {
+    "name": "archive.today (.ph)",
+    "home": "https://archive.ph"
+   },
+   "archive-li": {
+    "name": "archive.today (.li)",
+    "home": "https://archive.li"
+   },
+   "archive-md": {
+    "name": "archive.today (.md)",
+    "home": "https://archive.md"
+   },
+   "smry": {
+    "name": "SMRY",
+    "home": "https://smry.ai"
+   },
+   "unwall": {
+    "name": "UnWall",
+    "home": "https://unwall.app"
+   }
+  },
+  "instance": null,
   "stable": {
    "group": "articles:archive",
    "name": "archive.today (.is)"
@@ -2551,6 +3483,16 @@
  {
   "id": "facebook",
   "title": "Facebook",
+  "hosts": [
+   "facebook.com"
+  ],
+  "providers": {
+   "peekvoya": {
+    "name": "PeekVoya",
+    "home": "https://peekvoya.com"
+   }
+  },
+  "instance": null,
   "stable": null,
   "experimental": [
    {
@@ -2563,6 +3505,42 @@
  {
   "id": "pinterest",
   "title": "Pinterest",
+  "hosts": [
+   "pinterest.com",
+   "pinterest.co.uk",
+   "pinterest.ca",
+   "pinterest.com.au",
+   "pinterest.de",
+   "pinterest.fr",
+   "pinterest.es",
+   "pinterest.it",
+   "pinterest.pt",
+   "pinterest.com.mx",
+   "pinterest.jp"
+  ],
+  "providers": {
+   "pinless": {
+    "name": "Pinless",
+    "home": "https://pinterest.bunk.im"
+   },
+   "pinless-fsky": {
+    "name": "Pinless (fsky.io)",
+    "home": "https://pinterest.fsky.io"
+   },
+   "pinless-nadeko": {
+    "name": "Pinless (nadeko.net)",
+    "home": "https://pinless.nadeko.net"
+   },
+   "pinless-ptc": {
+    "name": "Pinless (pussthecat.org)",
+    "home": "https://pinless.pussthecat.org"
+   }
+  },
+  "instance": {
+   "software": "Pinless",
+   "group": "pinterest:pinless",
+   "prefix": "https://pinterest.bunk.im"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2575,6 +3553,24 @@
  {
   "id": "tumblr",
   "title": "Tumblr",
+  "hosts": [
+   "tumblr.com"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "PriviBlur via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "priviblur-bloat": {
+    "name": "PriviBlur (bloat.cat)",
+    "home": "https://pb.bloat.cat"
+   }
+  },
+  "instance": {
+   "software": "PriviBlur",
+   "group": "tumblr:fastside",
+   "prefix": "https://fastsi.de/priviblur"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2587,6 +3583,37 @@
  {
   "id": "youtube",
   "title": "YouTube",
+  "hosts": [
+   "youtube.com",
+   "youtu.be"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "Invidious via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "invidious-nadeko": {
+    "name": "Invidious (official instances)",
+    "home": "https://inv.nadeko.net"
+   },
+   "invidious-nerdvpn": {
+    "name": "Invidious (invidious.nerdvpn.de)",
+    "home": "https://invidious.nerdvpn.de"
+   },
+   "invidious-chocolatemoo53": {
+    "name": "Invidious (yt.chocolatemoo53.com)",
+    "home": "https://yt.chocolatemoo53.com"
+   },
+   "invidious-tiekoetter": {
+    "name": "Invidious (invidious.tiekoetter.com)",
+    "home": "https://invidious.tiekoetter.com"
+   }
+  },
+  "instance": {
+   "software": "Invidious",
+   "group": "youtube:invidious-nadeko",
+   "prefix": "https://inv.nadeko.net"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2604,6 +3631,24 @@
  {
   "id": "twitch",
   "title": "Twitch",
+  "hosts": [
+   "twitch.tv"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "SafeTwitch via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "twineo": {
+    "name": "Twineo (drgns.space)",
+    "home": "https://twineo.drgns.space"
+   }
+  },
+  "instance": {
+   "software": "SafeTwitch",
+   "group": "twitch:fastside",
+   "prefix": "https://fastsi.de/safetwitch"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2616,6 +3661,24 @@
  {
   "id": "bluesky",
   "title": "Bluesky",
+  "hosts": [
+   "bsky.app"
+  ],
+  "providers": {
+   "witchsky": {
+    "name": "WitchSky",
+    "home": "https://witchsky.app"
+   },
+   "skyview": {
+    "name": "Skyview",
+    "home": "https://skyview.social"
+   },
+   "bskyviewer": {
+    "name": "BskyViewer",
+    "home": "https://bskyviewer.app"
+   }
+  },
+  "instance": null,
   "stable": null,
   "experimental": [
    {
@@ -2633,6 +3696,17 @@
  {
   "id": "telegram",
   "title": "Telegram",
+  "hosts": [
+   "t.me",
+   "telegram.me"
+  ],
+  "providers": {
+   "preview": {
+    "name": "Telegram web preview",
+    "home": "https://t.me"
+   }
+  },
+  "instance": null,
   "stable": null,
   "experimental": [
    {
@@ -2645,6 +3719,24 @@
  {
   "id": "imgur",
   "title": "Imgur",
+  "hosts": [
+   "imgur.com"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "Rimgo via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "rimgo-artemislena": {
+    "name": "Rimgo (artemislena.eu)",
+    "home": "https://imgur.artemislena.eu"
+   }
+  },
+  "instance": {
+   "software": "Rimgo",
+   "group": "imgur:fastside",
+   "prefix": "https://fastsi.de/rimgo"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2657,6 +3749,24 @@
  {
   "id": "quora",
   "title": "Quora",
+  "hosts": [
+   "quora.com"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "Quetre via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "quetre-vern": {
+    "name": "Quetre (vern.cc)",
+    "home": "https://qr.vern.cc"
+   }
+  },
+  "instance": {
+   "software": "Quetre",
+   "group": "quora:fastside",
+   "prefix": "https://fastsi.de/quetre"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2669,6 +3779,24 @@
  {
   "id": "medium",
   "title": "Medium",
+  "hosts": [
+   "medium.com"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "Scribe via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "libmedium-vern": {
+    "name": "LibMedium (vern.cc)",
+    "home": "https://md.vern.cc"
+   }
+  },
+  "instance": {
+   "software": "Scribe",
+   "group": "medium:fastside",
+   "prefix": "https://fastsi.de/scribe"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2681,6 +3809,24 @@
  {
   "id": "fandom",
   "title": "Fandom",
+  "hosts": [
+   "fandom.com"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "BreezeWiki via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "antifandom": {
+    "name": "BreezeWiki (antifandom.com)",
+    "home": "https://antifandom.com"
+   }
+  },
+  "instance": {
+   "software": "BreezeWiki",
+   "group": "fandom:fastside",
+   "prefix": "https://fastsi.de/breezewiki"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2693,6 +3839,24 @@
  {
   "id": "genius",
   "title": "Genius",
+  "hosts": [
+   "genius.com"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "Dumb via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "dumb-artemislena": {
+    "name": "Dumb (artemislena.eu)",
+    "home": "https://dumb.artemislena.eu"
+   }
+  },
+  "instance": {
+   "software": "Dumb",
+   "group": "genius:fastside",
+   "prefix": "https://fastsi.de/dumb"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2705,6 +3869,24 @@
  {
   "id": "goodreads",
   "title": "Goodreads",
+  "hosts": [
+   "goodreads.com"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "BiblioReads via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "biblioreads-eu": {
+    "name": "BiblioReads (eu.org)",
+    "home": "https://biblioreads.eu.org"
+   }
+  },
+  "instance": {
+   "software": "BiblioReads",
+   "group": "goodreads:fastside",
+   "prefix": "https://fastsi.de/biblioreads"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2717,6 +3899,24 @@
  {
   "id": "pixiv",
   "title": "Pixiv",
+  "hosts": [
+   "pixiv.net"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "PixivFE via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "pixivfe-exozy": {
+    "name": "PixivFE (exozy.me)",
+    "home": "https://pixivfe.exozy.me"
+   }
+  },
+  "instance": {
+   "software": "PixivFE",
+   "group": "pixiv:fastside",
+   "prefix": "https://fastsi.de/pixivfe"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2729,6 +3929,24 @@
  {
   "id": "tenor",
   "title": "Tenor",
+  "hosts": [
+   "tenor.com"
+  ],
+  "providers": {
+   "fastside": {
+    "name": "Soprano via Fastside",
+    "home": "https://fastsi.de"
+   },
+   "soprano-vern": {
+    "name": "Soprano (vern.cc)",
+    "home": "https://sp.vern.cc"
+   }
+  },
+  "instance": {
+   "software": "Soprano",
+   "group": "tenor:fastside",
+   "prefix": "https://fastsi.de/soprano"
+  },
   "stable": null,
   "experimental": [
    {
@@ -2903,8 +4121,22 @@
     return Array.isArray(value) ? value : [];
   };
   const viewers = platform => platform.experimental.map(viewer => viewer.group);
+  const ownGroup = platform => `${platform.id}:own`;
+  const object = key => {
+    const value = get(key, {});
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  };
+  // An instance address as an https URL without a trailing slash, or '' when it is not one.
+  const instanceUrl = text => {
+    const typed = String(text || '').trim();
+    const url = (/^https?:\/\//i.test(typed) ? typed : `https://${typed}`).replace(/\/+$/, '');
+    return /^https?:\/\/[a-z0-9.-]+(:[0-9]+)?(\/[\w.~/-]*)?$/i.test(url) ? url : '';
+  };
+  const instances = object('instances');
   // The group a platform redirects to, or '' when it is off.
   const choiceOf = (platform, enabled, off) => {
+    const own = platform.instance && instances[platform.id];
+    if (own && own.on && instanceUrl(own.url)) return ownGroup(platform);
     const viewer = platform.experimental.find(candidate => enabled.includes(candidate.id));
     if (viewer) return viewer.group;
     return platform.stable && !off.has(platform.id) ? platform.stable.group : '';
@@ -2922,29 +4154,121 @@
     ['direct', 'No checks (fastest)'],
   ];
   const TIMEOUTS = [['1500', 'Fast (1.5 s)'], ['2500', 'Normal (2.5 s)'], ['5000', 'Patient (5 s)']];
-  const FALLBACK_DEFAULTS = { mode: 'all', timeout: '2500' };
+  const FALLBACK_DEFAULTS = { mode: 'all', timeout: '2500', notice: true };
   const fallback = (() => {
     const saved = get('fallback', {}) || {};
     return {
       mode: MODES.some(([value]) => value === saved.mode) ? saved.mode : FALLBACK_DEFAULTS.mode,
       timeout: TIMEOUTS.some(([value]) => value === String(saved.timeout)) ? String(saved.timeout) : FALLBACK_DEFAULTS.timeout,
+      notice: saved.notice !== false,
     };
   })();
+  const order = object('order');
+  const exceptions = read('exceptions').filter(line => typeof line === 'string');
 
-  const save = (picked, tweaks, options) => {
+  // ------------------------------------------------------------- exceptions
+  // "x.com/nasa" covers that profile and everything under it, "reddit.com" the whole site; "*" stands
+  // for one part of a path. x.com and twitter.com are the same site.
+  const exceptionPattern = line => {
+    const match = /^(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)((?:\/[^\s?#]*)?)(?:[?#]\S*)?$/i.exec(line.trim());
+    if (!match) return null;
+    const quote = text => text.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    const host = /^(x|twitter)\.com$/i.test(match[1]) ? '(?:x|twitter)\\.com' : quote(match[1]);
+    const path = quote(match[2].replace(/\/+$/, '')).replace(/\*/g, '[^/?#]*');
+    return new RegExp(`^https?://(?:[^/?#]+\\.)?${host}(?::[0-9]+)?${path}(?:[/?#]|$)`, 'i');
+  };
+  const excepted = exceptions.map(exceptionPattern).filter(Boolean);
+  const pausedUntil = () => {
+    const until = Number(get('paused', 0));
+    return until > Date.now() ? until : 0;
+  };
+  const clock = time => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  // ------------------------------------------------------------------ rules
+  // The rules of the chosen groups, with each group's backups in the user's order. "My instance" copies
+  // the rules of a group that runs the same software and has no backups: it is not checked either.
+  const orderedReplace = rule => {
+    const { order: ids = [], off = [] } = order[rule.group] || {};
+    if (!Array.isArray(ids) || !Array.isArray(off)) return rule.replace;
+    const place = id => (ids.includes(id) ? ids.indexOf(id) : ids.length);
+    const backups = rule.providers.map((id, index) => ({ id, url: rule.replace[index] })).slice(1)
+      .filter(({ id }) => !off.includes(id))
+      .sort((a, b) => place(a.id) - place(b.id));
+    return [rule.replace[0], ...backups.map(({ url }) => url)];
+  };
+  const ownRules = platform => {
+    const url = instanceUrl(instances[platform.id].url);
+    const { group, prefix } = platform.instance;
+    return RULES.filter(rule => rule.group === group).flatMap(rule => {
+      const template = rule.replace.find(candidate => candidate.startsWith(`${prefix}/`));
+      return template ? [{ ...rule, group: ownGroup(platform), replace: [url + template.slice(prefix.length)] }] : [];
+    });
+  };
+  const ownPlatforms = PLATFORMS.filter(platform => choices.get(platform.id) === ownGroup(platform));
+  const activeRules = [
+    ...RULES.filter(rule => groups.has(rule.group)).map(rule => ({ ...rule, replace: orderedReplace(rule) })),
+    ...ownPlatforms.flatMap(ownRules),
+  ];
+  const groupName = group => {
+    const [id, providerId] = String(group).split(':');
+    const platform = PLATFORMS.find(candidate => candidate.id === id);
+    if (!platform) return 'an alternative';
+    return providerId === 'own' ? 'your instance' : platform.providers[providerId].name;
+  };
+
+  const save = ({ picked, tweaks, options, own, backups, lines }) => {
     const experimental = [];
     const off = [];
     for (const platform of PLATFORMS) {
       const group = picked.get(platform.id) ?? choices.get(platform.id);
       const viewer = platform.experimental.find(candidate => candidate.group === group);
+      if (own[platform.id]) own[platform.id].on = group === ownGroup(platform);
       if (viewer) experimental.push(viewer.id);
       else if (platform.stable && group === '') off.push(platform.id);
     }
     GM_setValue(KEY, experimental);
     GM_setValue(OFF, off);
     GM_setValue(TWEAK_KEY, TWEAKS.filter(tweak => tweaks.has(tweak.id)).map(tweak => tweak.id));
-    GM_setValue('fallback', { mode: options.mode, timeout: Number(options.timeout) });
+    GM_setValue('fallback', { mode: options.mode, timeout: Number(options.timeout), notice: options.notice });
+    GM_setValue('instances', own);
+    GM_setValue('order', backups);
+    GM_setValue('exceptions', lines);
     location.reload();
+  };
+
+  // ------------------------------------------------------- export and import
+  const strings = value => Array.isArray(value) && value.length <= 2000
+    && value.every(item => typeof item === 'string' && item.length <= 2000);
+  const record = check => value => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+    && Object.values(value).every(check);
+  const PORTABLE = {
+    experimental: strings,
+    disabled: strings,
+    tweaks: strings,
+    exceptions: strings,
+    fallback: value => record(() => true)(value) && MODES.some(([mode]) => mode === value.mode),
+    instances: record(value => Boolean(value) && typeof value.on === 'boolean' && Boolean(instanceUrl(value.url))),
+    order: record(value => Boolean(value) && strings(value.order) && strings(value.off)),
+    panel: value => record(() => true)(value) && ['window', 'compact'].includes(value.layout),
+  };
+  const exported = () => {
+    const settings = {};
+    for (const key of Object.keys(PORTABLE)) {
+      const value = get(key, null);
+      if (value !== null) settings[key] = value;
+    }
+    return JSON.stringify({ app: 'reroute-web', format: 1, settings }, null, 2);
+  };
+  // The settings of an exported file, or null when it is not one. Unknown or damaged parts are left out.
+  const imported = text => {
+    try {
+      const { app, settings } = JSON.parse(text);
+      if (app !== 'reroute-web' || !settings || typeof settings !== 'object') return null;
+      const valid = Object.entries(PORTABLE).filter(([key, check]) => key in settings && check(settings[key]));
+      return valid.length ? valid.map(([key]) => [key, settings[key]]) : null;
+    } catch {
+      return null;
+    }
   };
 
   const warning = (platform, viewer) => `Enable the experimental ${platform.title} to ${viewer.name} redirect?\n\n`
@@ -3013,13 +4337,23 @@
     .switch:checked { background: var(--accent); }
     .switch:checked::after { transform: translateX(18px); }
     label.row { cursor: pointer; }
+    input[type="text"], textarea { font: inherit; font-size: 13px; color: inherit; background: var(--bg); box-sizing: border-box;
+      border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; margin-top: 6px; }
+    textarea { min-height: 130px; resize: vertical; font-family: ui-monospace, Consolas, monospace; }
+    input.bad, textarea.bad { border-color: var(--warn); }
+    input[hidden], .note[hidden] { display: none; }
+    .note { color: var(--warn); }
+    .buttons { display: flex; gap: 6px; flex: none; align-items: center; }
+    .buttons button { padding: 4px 9px; font-size: 13px; }
+    .buttons button:disabled { opacity: .35; cursor: default; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     footer { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
     footer .reset { margin-right: auto; }
     button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px;
       padding: 6px 12px; cursor: pointer; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.close, button.reset { border: 0; color: var(--muted); }
-    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   `;
 
   // One-column layout: the compact corner panel, and the window on narrow screens.
@@ -3027,7 +4361,7 @@
     ${scope} .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
     ${scope} header { gap: 8px; padding: 10px; }
     ${scope} nav { display: flex; gap: 2px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 4px; }
-    ${scope} nav button { flex: 1 1 0; min-width: 64px; flex-direction: column; gap: 3px; margin: 0; padding: 6px 4px;
+    ${scope} nav button { flex: 1 0 auto; width: auto; min-width: 48px; flex-direction: column; gap: 3px; margin: 0; padding: 6px 4px;
       font-size: 11px; text-align: center; white-space: nowrap; }
     ${scope} nav .count { display: none; }
     ${scope} nav button[aria-current="true"] { box-shadow: inset 0 -2px var(--accent); }
@@ -3045,6 +4379,8 @@
     tweaks: [['path', { d: 'M4 7h9M17 7h3M4 17h3M11 17h9' }], ['circle', { cx: '15', cy: '7', r: '2' }],
       ['circle', { cx: '9', cy: '17', r: '2' }]],
     fallback: [['path', { d: 'M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9' }], ['path', { d: 'M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2' }]],
+    exceptions: [['circle', { cx: '12', cy: '12', r: '8.5' }], ['path', { d: 'M6.2 6.2l11.6 11.6' }]],
+    data: [['path', { d: 'M8 20V5M4.5 8.5L8 5l3.5 3.5M16 4v15M12.5 15.5L16 19l3.5-3.5' }]],
     close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
     window: [['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2.5' }], ['path', { d: 'M9 4v16' }]],
     compact: [['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2.5' }], ['rect', { x: '12', y: '7', width: '6', height: '10', rx: '1' }]],
@@ -3077,15 +4413,82 @@
     return element;
   };
 
-  const style = root => {
+  const style = (root, css = STYLES) => {
     // A constructed stylesheet is not blocked by a page's style-src CSP; a <style> element is the fallback.
     try {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync(STYLES);
+      sheet.replaceSync(css);
       root.adoptedStyleSheets = [sheet];
     } catch {
-      root.append(h('style', { textContent: STYLES }));
+      root.append(h('style', { textContent: css }));
     }
+  };
+
+  // ----------------------------------------------------------------- notices
+  // A small message in the page's corner, with one button. Returns a function that removes it.
+  const TOAST_CSS = `
+    :host { all: initial; }
+    div { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; display: flex; align-items: center; gap: 12px;
+      max-width: calc(100vw - 32px); box-sizing: border-box; padding: 10px 12px 10px 16px; border-radius: 10px;
+      font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #1c1d21; color: #e8e8ea; border: 1px solid #44464d; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+    button { font: inherit; color: inherit; background: transparent; border: 1px solid #5a5c64; border-radius: 8px;
+      padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+    button:focus-visible { outline: 2px solid #4493f8; }`;
+  let hideToast = () => {};
+  const toast = (text, label, onclick, duration = 0) => {
+    hideToast();
+    const parent = document.documentElement;
+    if (!parent) return () => {};
+    const box = h('div', { id: 'reroute-web-notice' });
+    const hide = () => box.remove();
+    hideToast = hide;
+    const root = box.attachShadow({ mode: 'open' });
+    style(root, TOAST_CSS);
+    root.append(h('div', { role: 'status' }, h('span', { textContent: text }),
+      h('button', { textContent: label, onclick: () => {
+        hide();
+        onclick();
+      } })));
+    parent.append(box);
+    if (duration) setTimeout(hide, duration);
+    return hide;
+  };
+  // Quick checks show nothing.
+  const NOTICE_DELAY = 400;
+  const notice = (url, onCancel) => {
+    if (!fallback.notice) return () => {};
+    const rule = activeRules.find(candidate => new RegExp(candidate.select, 'i').test(url)
+      && new RegExp(candidate.pattern).test(url));
+    let hide = () => {};
+    const timer = setTimeout(() => {
+      hide = toast(`Redirecting to ${groupName(rule && rule.group)}\u2026`, 'Stay here', onCancel);
+    }, NOTICE_DELAY);
+    return () => {
+      clearTimeout(timer);
+      hide();
+    };
+  };
+
+  // -------------------------------------------------------- pause and original
+  let engine = null;
+  // twitter.com only sends the browser on to x.com.
+  const sourceHosts = PLATFORMS.flatMap(platform => platform.hosts.filter(name => name !== 'twitter.com')).flatMap(name => [name, `www.${name}`]);
+  const PAUSE = 60 * 60 * 1000;
+  const resume = () => {
+    GM_setValue('paused', 0);
+    location.reload();
+  };
+  const togglePause = () => {
+    if (pausedUntil()) return resume();
+    const until = Date.now() + PAUSE;
+    GM_setValue('paused', until);
+    return toast(`Redirects are paused until ${clock(until)}.`, 'Resume', resume, 6000);
+  };
+  const openOriginal = () => {
+    const url = engine.original(sourceHosts);
+    if (url) engine.openOriginal(url);
+    else toast('The original of this page is not known.', 'OK', () => {}, 5000);
   };
 
   let host = null;
@@ -3113,6 +4516,9 @@
     const picked = new Map(choices);
     const tweaks = new Set(tweaksOn);
     const options = { ...fallback };
+    const own = JSON.parse(JSON.stringify(instances));
+    const backups = JSON.parse(JSON.stringify(order));
+    let lines = [...exceptions];
     const refreshers = [];
     const refresh = () => refreshers.forEach(fn => fn());
     const searchable = [];
@@ -3124,7 +4530,8 @@
       const select = h('select', { name: platform.id, 'aria-label': `${platform.title} redirect` },
         h('option', { value: '', textContent: 'Off' }),
         ...(platform.stable ? [h('option', { value: platform.stable.group, textContent: platform.stable.name })] : []),
-        ...platform.experimental.map(viewer => h('option', { value: viewer.group, textContent: `${viewer.name} \u26a0` })));
+        ...platform.experimental.map(viewer => h('option', { value: viewer.group, textContent: `${viewer.name} \u26a0` })),
+        ...(platform.instance ? [h('option', { value: ownGroup(platform), textContent: 'My instance\u2026' })] : []));
       select.addEventListener('change', () => {
         const viewer = platform.experimental.find(candidate => candidate.group === select.value);
         if (!viewer || select.value === picked.get(platform.id) || confirm(warning(platform, viewer))) {
@@ -3138,9 +4545,26 @@
       });
       const item = settingRow('div', platform.title, platform.stable ? '' : 'Experimental only', select,
         [platform.stable ? platform.stable.name : '', ...platform.experimental.map(viewer => viewer.name)]);
+      if (platform.instance) {
+        const address = h('input', { type: 'text', name: `instance-${platform.id}`, spellcheck: false, autocomplete: 'off',
+          'aria-label': `Address of your ${platform.instance.software} instance`,
+          placeholder: `Your ${platform.instance.software} instance, e.g. https://example.org`,
+          value: (own[platform.id] || {}).url || '' });
+        address.addEventListener('input', () => {
+          address.className = '';
+          if (address.value.trim()) own[platform.id] = { url: address.value.trim(), on: false };
+          else delete own[platform.id];
+        });
+        refreshers.push(() => {
+          address.hidden = picked.get(platform.id) !== ownGroup(platform);
+        });
+        addresses.set(platform.id, address);
+        item.row.children[0].append(address);
+      }
       searchable.push(item);
       return item.row;
     };
+    const addresses = new Map();
     const pages = SECTIONS.map(section => {
       const list = section.platforms.map(id => byId.get(id)).filter(Boolean);
       return {
@@ -3193,14 +4617,154 @@
       searchable.push(item);
       return item.row;
     };
+    const noticeBox = h('input', { type: 'checkbox', className: 'switch', name: 'fallback-notice', role: 'switch' });
+    noticeBox.addEventListener('change', () => {
+      options.notice = noticeBox.checked;
+    });
+    refreshers.push(() => {
+      noticeBox.checked = options.notice;
+    });
+    const noticeRow = settingRow('label', 'Show a notice while checking',
+      'With a button to stay on the original page', noticeBox, ['fallback', 'cancel']);
+    searchable.push(noticeRow);
+    // Backups of one site at a time: their order, whether they are used and how the last check went.
+    const backupsOf = group => {
+      const ids = [...new Set(RULES.filter(rule => rule.group === group).flatMap(rule => rule.providers.slice(1)))];
+      const saved = (backups[group] || {}).order || [];
+      const place = id => (saved.includes(id) ? saved.indexOf(id) : saved.length);
+      return ids.sort((a, b) => place(a) - place(b));
+    };
+    const health = get('reroute-web:health', {}) || {};
+    const statusOf = home => {
+      const entry = health[String(home).toLowerCase()];
+      if (!entry) return 'Not checked recently';
+      const minutes = Math.round((Date.now() - entry.at) / 60000);
+      const state = entry.up === true ? 'Up' : entry.up === 'slow' ? 'Slow' : 'Down';
+      return `${state}, checked ${minutes < 1 ? 'just now' : `${minutes} min ago`}`;
+    };
+    const siteSelect = h('select', { name: 'backup-site', 'aria-label': 'Site whose backups to change' });
+    const backupList = h('div', { className: 'backups' });
+    let backupSite = '';
+    const drawBackups = () => {
+      const sites = PLATFORMS.filter(platform => backupsOf(picked.get(platform.id)).length);
+      if (!sites.some(platform => platform.id === backupSite)) backupSite = sites.length ? sites[0].id : '';
+      siteSelect.replaceChildren(...sites.map(platform => h('option', { value: platform.id, textContent: platform.title })));
+      siteSelect.value = backupSite;
+      if (!backupSite) return backupList.replaceChildren(h('p', { textContent: 'No chosen site has backups.' }));
+      const platform = byId.get(backupSite);
+      const group = picked.get(backupSite);
+      const ids = backupsOf(group);
+      const off = new Set((backups[group] || {}).off || []);
+      const change = (nextIds, nextOff) => {
+        backups[group] = { order: nextIds, off: [...nextOff] };
+        drawBackups();
+      };
+      const swap = (index, by) => {
+        const next = [...ids];
+        [next[index], next[index + by]] = [next[index + by], next[index]];
+        change(next, off);
+      };
+      const main = platform.providers[group.split(':')[1]];
+      return backupList.replaceChildren(
+        settingRow('div', main.name, `Main alternative. ${statusOf(main.home)}`, h('span'), []).row,
+        ...ids.map((id, index) => {
+          const { name, home } = platform.providers[id];
+          const use = h('input', { type: 'checkbox', className: 'switch', name: `backup-${id}`, role: 'switch', checked: !off.has(id),
+            'aria-label': `Use ${name}` });
+          use.addEventListener('change', () => {
+            if (use.checked) off.delete(id);
+            else off.add(id);
+            change(ids, off);
+          });
+          return settingRow('div', `${index + 1}. ${name}`, statusOf(home), h('span', { className: 'buttons' },
+            h('button', { name: `up-${id}`, textContent: '\u2191', 'aria-label': `Move ${name} up`, disabled: index === 0,
+              onclick: () => swap(index, -1) }),
+            h('button', { name: `down-${id}`, textContent: '\u2193', 'aria-label': `Move ${name} down`,
+              disabled: index === ids.length - 1, onclick: () => swap(index, 1) }),
+            use), []).row;
+        }));
+    };
+    siteSelect.addEventListener('change', () => {
+      backupSite = siteSelect.value;
+      drawBackups();
+    });
+    refreshers.push(drawBackups);
+    const backupRow = settingRow('div', 'Backups of', 'Tried in this order when the main alternative is down', siteSelect,
+      ['fallback', 'backup', 'order', 'status']);
+    searchable.push(backupRow);
     pages.push({
       id: 'fallback', title: 'Fallback', icon: 'fallback', count: () => '',
       content: [
         option('mode', 'When an alternative is down', 'What to try before going back to the original page', MODES),
         option('timeout', 'Wait for an answer', 'How long each alternative may take to answer', TIMEOUTS),
+        noticeRow.row,
         h('p', { textContent: 'Before leaving a page, every alternative is checked at once and the first one in order '
           + 'that answers wins. When a page fails after the redirect, the next alternative is tried and, after the '
-          + 'last one, the original page.' })],
+          + 'last one, the original page.' }),
+        backupRow.row, backupList],
+    });
+
+    // ------------------------------------------------------------ exceptions
+    const list = h('textarea', { name: 'exceptions', spellcheck: false, 'aria-label': 'Addresses that are never redirected',
+      placeholder: 'x.com/nasa\nreddit.com/r/python\nyoutube.com/@*' });
+    const wrong = h('small', { className: 'note', hidden: true });
+    const readLines = () => {
+      lines = list.value.split('\n').map(line => line.trim()).filter(Boolean);
+      const bad = lines.filter(line => !exceptionPattern(line));
+      list.className = bad.length ? 'bad' : '';
+      wrong.hidden = !bad.length;
+      wrong.textContent = bad.length ? `Not an address: ${bad.join(', ')}` : '';
+      return !bad.length;
+    };
+    list.addEventListener('input', readLines);
+    refreshers.push(() => {
+      list.value = lines.join('\n');
+    });
+    const thisPage = (engine && engine.original(sourceHosts)) || location.href;
+    const exceptionRow = settingRow('div', 'Never redirect', 'One address per line. An address covers everything under it; '
+      + '* stands for one part of a path.', h('span'), ['exceptions', 'exclude', 'allow']);
+    exceptionRow.row.children[0].append(list, wrong);
+    searchable.push(exceptionRow);
+    pages.push({
+      id: 'exceptions', title: 'Exceptions', icon: 'exceptions', count: () => (lines.length ? String(lines.length) : ''),
+      content: [exceptionRow.row, h('div', { className: 'actions' },
+        h('button', { name: 'except-page', textContent: 'Add this page', title: thisPage, onclick: () => {
+          const line = thisPage.split(/[?#]/)[0].replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+          readLines();
+          if (!lines.includes(line)) lines.push(line);
+          refresh();
+          readLines();
+        } }))],
+    });
+
+    // ----------------------------------------------------- export and import
+    const message = h('p', { textContent: '', role: 'status' });
+    const load = text => {
+      const found = imported(text);
+      if (!found) {
+        message.textContent = 'That is not a ReRoute Web settings file.';
+        return;
+      }
+      if (!confirm(`Replace your current settings with the ${found.length} groups of settings in this file?`)) return;
+      for (const [key, value] of found) GM_setValue(key, value);
+      location.reload();
+    };
+    const file = h('input', { type: 'file', name: 'import-file', accept: '.json,application/json', hidden: true,
+      onchange: () => {
+        if (file.files && file.files[0]) file.files[0].text().then(load);
+      } });
+    const dataRow = settingRow('div', 'Move your settings', 'A file with everything in this panel, for another browser or as a copy. '
+      + 'Changes not saved yet are not in it.', h('span'), ['export', 'import', 'backup file', 'copy']);
+    searchable.push(dataRow);
+    pages.push({
+      id: 'data', title: 'Export', icon: 'data', count: () => '',
+      content: [dataRow.row, h('div', { className: 'actions' },
+        h('button', { name: 'export', textContent: 'Export to a file', onclick: () => {
+          const url = URL.createObjectURL(new Blob([exported()], { type: 'application/json' }));
+          h('a', { href: url, download: 'reroute-web-settings.json' }).click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } }),
+        h('button', { name: 'import', textContent: 'Import a file', onclick: () => file.click() }), file), message],
     });
 
     // ------------------------------------------------- sidebar and sections
@@ -3219,7 +4783,11 @@
       return { section, button };
     });
     const empty = h('p', { className: 'empty', textContent: 'No setting matches.', hidden: true });
-    const content = h('div', { className: 'content' }, ...sections.map(({ section }) => section), empty);
+    const until = pausedUntil();
+    const paused = until ? [h('div', { className: 'row' },
+      h('span', { className: 'text', textContent: `Redirects are paused until ${clock(until)}.` }),
+      h('button', { name: 'resume', textContent: 'Resume', onclick: resume }))] : [];
+    const content = h('div', { className: 'content' }, ...paused, ...sections.map(({ section }) => section), empty);
     const search = h('input', { type: 'search', name: 'search', placeholder: 'Search settings',
       'aria-label': 'Search settings', autocomplete: 'off' });
     // Without a query one section shows; with one, every matching row of every section does.
@@ -3270,10 +4838,27 @@
             for (const platform of PLATFORMS) picked.set(platform.id, defaultOf(platform));
             tweaks.clear();
             Object.assign(options, FALLBACK_DEFAULTS);
+            for (const group of Object.keys(backups)) delete backups[group];
             refresh();
           } }),
         h('button', { textContent: 'Cancel', onclick: close }),
-        h('button', { className: 'primary', textContent: 'Save & reload', onclick: () => save(picked, tweaks, options) })));
+        h('button', { className: 'primary', textContent: 'Save & reload', onclick: () => {
+          const missing = PLATFORMS.find(platform => picked.get(platform.id) === ownGroup(platform)
+            && !instanceUrl((own[platform.id] || {}).url));
+          if (missing) {
+            show(pages.findIndex(page => page.id === SECTIONS.find(section => section.platforms.includes(missing.id)).id));
+            const address = addresses.get(missing.id);
+            address.className = 'bad';
+            address.focus();
+          } else if (!readLines()) {
+            show(pages.findIndex(page => page.id === 'exceptions'));
+            list.focus();
+          } else {
+            // Addresses typed for a site that uses another alternative are kept only when valid.
+            for (const id of Object.keys(own)) if (!instanceUrl(own[id].url)) delete own[id];
+            save({ picked, tweaks, options, own, backups, lines });
+          }
+        } })));
     // Closes on a click outside the panel, but not when a drag that began inside (resizing, selecting
     // text) ends outside it.
     let pressedOutside = false;
@@ -3360,16 +4945,26 @@
     }
   };
 
-  if (typeof GM_registerMenuCommand === 'function' && typeof GM_setValue === 'function') {
-    GM_registerMenuCommand('\u2699 Reroute Web settings', safeOpen);
-  }
   const enabled = new Set(tweaksOn);
   return {
-    rules: RULES.filter(rule => groups.has(rule.group)),
+    skip: url => pausedUntil() > 0 || excepted.some(pattern => pattern.test(url)),
+    trusted: ownPlatforms.map(platform => /^https?:\/\/[^/]+/i.exec(instanceUrl(instances[platform.id].url))[0].toLowerCase()),
+    notice,
+    start: api => {
+      engine = api;
+      if (typeof GM_registerMenuCommand !== 'function' || typeof GM_setValue !== 'function') return;
+      GM_registerMenuCommand('\u2699 Reroute Web settings', safeOpen);
+      if (api.onProvider) GM_registerMenuCommand('Open original once', openOriginal);
+      GM_registerMenuCommand(pausedUntil() ? 'Resume redirects' : 'Pause redirects for 1 hour', togglePause);
+    },
+    rules: activeRules,
     tweaks: TWEAKS.filter(tweak => enabled.has(tweak.id)).flatMap(tweak => tweak.rules),
   };
 })();
-  const { rules: RULE_DATA, tweaks: TWEAK_DATA = [] } = Array.isArray(SETUP) ? { rules: SETUP } : SETUP;
+  const { rules: RULE_DATA, tweaks: TWEAK_DATA = [], ...HOOKS } = Array.isArray(SETUP) ? { rules: SETUP } : SETUP;
+  const skip = HOOKS.skip || (() => false);
+  const trusted = HOOKS.trusted || [];
+  const notice = HOOKS.notice || (() => () => {});
   const TWEAKS = TWEAK_DATA.map(tweak => ({ pattern: new RegExp(tweak.pattern), replace: tweak.replace }));
   const tweak = url => TWEAKS.reduce((current, rule) => current.replace(rule.pattern, rule.replace), url);
   const RULES = RULE_DATA.map(rule => ({
@@ -3470,6 +5065,7 @@
     save(STORE, health);
   };
   const known = (origin, up) => {
+    if (trusted.includes(origin)) return up === true;
     const entry = health[origin];
     if (!entry || entry.up !== up) return false;
     const ttl = up === 'slow' ? SLOW_TTL : up ? UP_TTL : entry.brief ? BRIEF_TTL : DOWN_TTL;
@@ -3604,8 +5200,8 @@
   });
   // Calls `navigate(target, rest, original)` with the first alternative that answers, the ones after
   // it and the page to come back to. When none answers, a tweaked page goes to `local(page)`, and an
-  // untweaked one calls `stay()`.
-  const resolveTarget = (href, navigate, stay, local = stay) => {
+  // untweaked one calls `stay()`. The user can stop a check that takes long, which calls `cancel()`.
+  const resolveTarget = (href, navigate, stay, local = stay, cancel = stay) => {
     refreshHealth();
     const tweaked = tweak(href);
     const fallBack = tweaked === href ? stay : () => local(tweaked);
@@ -3614,10 +5210,21 @@
     if (urls.length === 1 || settings.mode === 'direct' || !canProbe) {
       return isDown(originOf(urls[0])) && settings.mode !== 'direct' ? fallBack() : navigate(urls[0], urls.slice(1), tweaked);
     }
-    firstUp(urls).then(([first, ...rest]) => (first ? navigate(first, rest, tweaked) : fallBack()));
+    let cancelled = false;
+    const hide = notice(tweaked, () => {
+      cancelled = true;
+      cancel();
+    });
+    firstUp(urls).then(([first, ...rest]) => {
+      hide();
+      if (cancelled) return;
+      if (first) navigate(first, rest, tweaked);
+      else fallBack();
+    });
   };
   // Whether a page is tweaked or redirected.
   const wants = url => {
+    if (skip(url)) return false;
     const tweaked = tweak(url);
     return tweaked !== url || Boolean(transform(tweaked, () => false));
   };
@@ -3720,6 +5327,18 @@
       location.replace(entry.original);
     }
   };
+  // The original of the page a redirect landed on, kept in the tab for the menu's "Open original once".
+  const ORIGINAL = 'reroute-web:original';
+  const rememberOriginal = (key, original) => {
+    if (!HOOKS.start) return;
+    try {
+      // A search box viewer changes its address as it goes, so there the site alone has to match.
+      const anywhere = key.includes('#reroute=');
+      sessionStorage.setItem(ORIGINAL, JSON.stringify({ page: withoutQuery(location.href), original, anywhere }));
+    } catch {
+      // No sessionStorage: the original is then worked out from the address, where that is possible.
+    }
+  };
   const checkLanding = () => {
     if (!follow || typeof document === 'undefined') return;
     const found = findChain(location.href);
@@ -3737,6 +5356,7 @@
         done = true;
         endChain(key);
         startChain(entry.original, key, entry.rest, entry.from, CHECK_TTL);
+        rememberOriginal(key, entry.original);
         return;
       }
       if (looksBroken()) {
@@ -3745,6 +5365,7 @@
       } else if (final) {
         done = true;
         remember(originOf(location.href), true);
+        rememberOriginal(key, entry.original);
         endChain(key);
       }
     };
@@ -3845,11 +5466,39 @@
   // only sees page loads, so this goes further than the filter lists on purpose.
   const check = () => {
     if (!wants(location.href)) held = null;
-    else if (!isHeld(location.href)) resolveTarget(location.href, leave, () => {}, rewrite);
+    else if (!isHeld(location.href)) {
+      held = location.href;
+      resolveTarget(location.href, leave, () => {}, rewrite);
+    }
   };
   const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   const navigation = window.navigation || page.navigation;
   const pageHistory = page.history || history;
+  // The userscript menu: what page this one stands for, and a way back to it for one visit.
+  let passing = null; // the original the user asked for, let through by the navigation listener
+  if (HOOKS.start) {
+    const originalOf = (here, candidates) => {
+      try {
+        const last = JSON.parse(sessionStorage.getItem(ORIGINAL));
+        if (last && (last.anywhere || last.page === withoutQuery(here))) return last.original;
+      } catch {
+        // Nothing remembered for this tab.
+      }
+      // Most viewers keep the site's own paths, so the same path there is tried.
+      const path = here.slice(originOf(here).length);
+      return candidates.map(host => `https://${host}${path}`).find(url => isOriginalOf(url, here)) || null;
+    };
+    HOOKS.start({
+      onProvider: RULES.some(rule => rule.replace.some(url => originOf(url) === originOf(location.href)))
+        && !RULES.some(rule => rule.select.test(location.href)),
+      original: candidates => originalOf(location.href, candidates),
+      openOriginal: url => {
+        passing = url;
+        markKeep(url);
+        location.assign(url);
+      },
+    });
+  }
   // Links to the original of a provider's page, in a new tab too: the page that opens is kept.
   if (shared && typeof document !== 'undefined') {
     const keepOriginal = event => {
@@ -3866,6 +5515,7 @@
     navigation.addEventListener('navigate', event => {
       if (!event.cancelable || event.hashChange || event.downloadRequest !== null) return;
       const destination = event.destination.url;
+      if (destination === passing) return;
       if (destination === keep) {
         keep = null;
         return;
@@ -3885,6 +5535,10 @@
         location.assign(destination);
       }, target => {
         if (claim(target)) location.assign(target);
+      }, () => {
+        markKeep(destination);
+        keep = destination;
+        location.assign(destination);
       });
     });
     navigation.addEventListener('navigatesuccess', check);

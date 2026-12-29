@@ -2,7 +2,7 @@
 // @name         Reroute Web - social-media
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.5
+// @version      1.7.0
 // @description  Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok. Backups: Nitter (catsarch.com), Nitter (privacyredirect.com), Nitter via Fastside, KittyGram via Fastside, Urlebird.
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
@@ -69,7 +69,11 @@
 //
 // The all-in-one userscript also passes tweaks, which rewrite a page to another page of the same site
 // (a YouTube Short to its normal video page). They apply first, without any check, and the redirect
-// rules then see the rewritten URL.
+// rules then see the rewritten URL. Its settings script also passes hooks (all optional):
+//   skip(url)       whether to leave a page alone (paused, or on the user's exceptions list)
+//   trusted         origins never checked: the user's own instances
+//   notice(url, onCancel)  shows that alternatives are being checked; returns a function that hides it
+//   start(api)      called once with { onProvider, original, openOriginal } for the userscript menu
 (() => {
   'use strict';
   const SETUP = [
@@ -194,6 +198,17 @@
   ]
  },
  {
+  "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/hashtag/([^/?#]+)/?([?#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/hashtag/([^/?#]+)/?([?#].*)?$",
+  "replace": [
+   "https://xitter.cf/search?f=tweets&q=%23$2",
+   "https://nitter.catsarch.com/search?f=tweets&q=%23$2",
+   "https://nitter.privacyredirect.com/search?f=tweets&q=%23$2",
+   "https://fastsi.de/shitter/search?f=tweets&q=%23$2"
+  ]
+ },
+ {
   "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "except": [],
   "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
@@ -202,6 +217,17 @@
    "https://nitter.catsarch.com/i/status/$2",
    "https://nitter.privacyredirect.com/i/status/$2",
    "https://fastsi.de/shitter/i/status/$2"
+  ]
+ },
+ {
+  "select": "^https?://(www\\.|mobile\\.)?twitter\\.com/search/?\\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?twitter\\.com/search/?\\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$",
+  "replace": [
+   "https://xitter.cf/search?f=tweets&q=$3",
+   "https://nitter.catsarch.com/search?f=tweets&q=$3",
+   "https://nitter.privacyredirect.com/search?f=tweets&q=$3",
+   "https://fastsi.de/shitter/search?f=tweets&q=$3"
   ]
  },
  {
@@ -254,6 +280,17 @@
   ]
  },
  {
+  "select": "^https?://(www\\.|mobile\\.)?x\\.com/hashtag/([^/?#]+)/?([?#].*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/hashtag/([^/?#]+)/?([?#].*)?$",
+  "replace": [
+   "https://xitter.cf/search?f=tweets&q=%23$2",
+   "https://nitter.catsarch.com/search?f=tweets&q=%23$2",
+   "https://nitter.privacyredirect.com/search?f=tweets&q=%23$2",
+   "https://fastsi.de/shitter/search?f=tweets&q=%23$2"
+  ]
+ },
+ {
   "select": "^https?://(www\\.|mobile\\.)?x\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
   "except": [],
   "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/i/web/status/([0-9]+)(/[a-z]+(/[0-9]+)?)?/?([?#].*)?$",
@@ -263,9 +300,23 @@
    "https://nitter.privacyredirect.com/i/status/$2",
    "https://fastsi.de/shitter/i/status/$2"
   ]
+ },
+ {
+  "select": "^https?://(www\\.|mobile\\.)?x\\.com/search/?\\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$",
+  "except": [],
+  "pattern": "^https?://(www\\.|mobile\\.)?x\\.com/search/?\\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$",
+  "replace": [
+   "https://xitter.cf/search?f=tweets&q=$3",
+   "https://nitter.catsarch.com/search?f=tweets&q=$3",
+   "https://nitter.privacyredirect.com/search?f=tweets&q=$3",
+   "https://fastsi.de/shitter/search?f=tweets&q=$3"
+  ]
  }
 ];
-  const { rules: RULE_DATA, tweaks: TWEAK_DATA = [] } = Array.isArray(SETUP) ? { rules: SETUP } : SETUP;
+  const { rules: RULE_DATA, tweaks: TWEAK_DATA = [], ...HOOKS } = Array.isArray(SETUP) ? { rules: SETUP } : SETUP;
+  const skip = HOOKS.skip || (() => false);
+  const trusted = HOOKS.trusted || [];
+  const notice = HOOKS.notice || (() => () => {});
   const TWEAKS = TWEAK_DATA.map(tweak => ({ pattern: new RegExp(tweak.pattern), replace: tweak.replace }));
   const tweak = url => TWEAKS.reduce((current, rule) => current.replace(rule.pattern, rule.replace), url);
   const RULES = RULE_DATA.map(rule => ({
@@ -366,6 +417,7 @@
     save(STORE, health);
   };
   const known = (origin, up) => {
+    if (trusted.includes(origin)) return up === true;
     const entry = health[origin];
     if (!entry || entry.up !== up) return false;
     const ttl = up === 'slow' ? SLOW_TTL : up ? UP_TTL : entry.brief ? BRIEF_TTL : DOWN_TTL;
@@ -500,8 +552,8 @@
   });
   // Calls `navigate(target, rest, original)` with the first alternative that answers, the ones after
   // it and the page to come back to. When none answers, a tweaked page goes to `local(page)`, and an
-  // untweaked one calls `stay()`.
-  const resolveTarget = (href, navigate, stay, local = stay) => {
+  // untweaked one calls `stay()`. The user can stop a check that takes long, which calls `cancel()`.
+  const resolveTarget = (href, navigate, stay, local = stay, cancel = stay) => {
     refreshHealth();
     const tweaked = tweak(href);
     const fallBack = tweaked === href ? stay : () => local(tweaked);
@@ -510,10 +562,21 @@
     if (urls.length === 1 || settings.mode === 'direct' || !canProbe) {
       return isDown(originOf(urls[0])) && settings.mode !== 'direct' ? fallBack() : navigate(urls[0], urls.slice(1), tweaked);
     }
-    firstUp(urls).then(([first, ...rest]) => (first ? navigate(first, rest, tweaked) : fallBack()));
+    let cancelled = false;
+    const hide = notice(tweaked, () => {
+      cancelled = true;
+      cancel();
+    });
+    firstUp(urls).then(([first, ...rest]) => {
+      hide();
+      if (cancelled) return;
+      if (first) navigate(first, rest, tweaked);
+      else fallBack();
+    });
   };
   // Whether a page is tweaked or redirected.
   const wants = url => {
+    if (skip(url)) return false;
     const tweaked = tweak(url);
     return tweaked !== url || Boolean(transform(tweaked, () => false));
   };
@@ -616,6 +679,18 @@
       location.replace(entry.original);
     }
   };
+  // The original of the page a redirect landed on, kept in the tab for the menu's "Open original once".
+  const ORIGINAL = 'reroute-web:original';
+  const rememberOriginal = (key, original) => {
+    if (!HOOKS.start) return;
+    try {
+      // A search box viewer changes its address as it goes, so there the site alone has to match.
+      const anywhere = key.includes('#reroute=');
+      sessionStorage.setItem(ORIGINAL, JSON.stringify({ page: withoutQuery(location.href), original, anywhere }));
+    } catch {
+      // No sessionStorage: the original is then worked out from the address, where that is possible.
+    }
+  };
   const checkLanding = () => {
     if (!follow || typeof document === 'undefined') return;
     const found = findChain(location.href);
@@ -633,6 +708,7 @@
         done = true;
         endChain(key);
         startChain(entry.original, key, entry.rest, entry.from, CHECK_TTL);
+        rememberOriginal(key, entry.original);
         return;
       }
       if (looksBroken()) {
@@ -641,6 +717,7 @@
       } else if (final) {
         done = true;
         remember(originOf(location.href), true);
+        rememberOriginal(key, entry.original);
         endChain(key);
       }
     };
@@ -741,11 +818,39 @@
   // only sees page loads, so this goes further than the filter lists on purpose.
   const check = () => {
     if (!wants(location.href)) held = null;
-    else if (!isHeld(location.href)) resolveTarget(location.href, leave, () => {}, rewrite);
+    else if (!isHeld(location.href)) {
+      held = location.href;
+      resolveTarget(location.href, leave, () => {}, rewrite);
+    }
   };
   const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   const navigation = window.navigation || page.navigation;
   const pageHistory = page.history || history;
+  // The userscript menu: what page this one stands for, and a way back to it for one visit.
+  let passing = null; // the original the user asked for, let through by the navigation listener
+  if (HOOKS.start) {
+    const originalOf = (here, candidates) => {
+      try {
+        const last = JSON.parse(sessionStorage.getItem(ORIGINAL));
+        if (last && (last.anywhere || last.page === withoutQuery(here))) return last.original;
+      } catch {
+        // Nothing remembered for this tab.
+      }
+      // Most viewers keep the site's own paths, so the same path there is tried.
+      const path = here.slice(originOf(here).length);
+      return candidates.map(host => `https://${host}${path}`).find(url => isOriginalOf(url, here)) || null;
+    };
+    HOOKS.start({
+      onProvider: RULES.some(rule => rule.replace.some(url => originOf(url) === originOf(location.href)))
+        && !RULES.some(rule => rule.select.test(location.href)),
+      original: candidates => originalOf(location.href, candidates),
+      openOriginal: url => {
+        passing = url;
+        markKeep(url);
+        location.assign(url);
+      },
+    });
+  }
   // Links to the original of a provider's page, in a new tab too: the page that opens is kept.
   if (shared && typeof document !== 'undefined') {
     const keepOriginal = event => {
@@ -762,6 +867,7 @@
     navigation.addEventListener('navigate', event => {
       if (!event.cancelable || event.hashChange || event.downloadRequest !== null) return;
       const destination = event.destination.url;
+      if (destination === passing) return;
       if (destination === keep) {
         keep = null;
         return;
@@ -781,6 +887,10 @@
         location.assign(destination);
       }, target => {
         if (claim(target)) location.assign(target);
+      }, () => {
+        markKeep(destination);
+        keep = destination;
+        location.assign(destination);
       });
     });
     navigation.addEventListener('navigatesuccess', check);

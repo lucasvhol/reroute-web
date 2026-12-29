@@ -2,7 +2,7 @@
 // @name         ReRoute Web
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.5.10806
+// @version      1.7.0.10900
 // @description  Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok; Reddit to Old Reddit; News articles to archive.today (.is). Backups: Nitter (catsarch.com), Nitter (privacyredirect.com), Nitter via Fastside, KittyGram via Fastside, Urlebird, archive.today (.ph), archive.today (.li), archive.today (.md). Choose providers, experimental viewers and site tweaks in Reroute Web settings (userscript menu).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues

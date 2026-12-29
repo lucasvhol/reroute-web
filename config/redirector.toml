@@ -20,7 +20,7 @@
 # (@@||host/segment^$urltransform=...) for that route only. `reserved_patterns`
 # become regex exception rules for that route only.
 
-version = "1.6.5"
+version = "1.7.0"
 
 # --------------------------------------------------------------------------- X
 [platforms.twitter]
@@ -50,6 +50,17 @@ reserved = [
     "signup", "topics", "tos",
 ]
 
+[[platforms.twitter.routes]]
+id = "search"
+hosts = ["twitter.com", "x.com"]
+# Keeps the search terms and opens the posts; X's other result tabs (users, media) are dropped.
+pattern = '^https?://(www\.|mobile\.)?<host>/search/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$'
+
+[[platforms.twitter.routes]]
+id = "hashtag"
+hosts = ["twitter.com", "x.com"]
+pattern = '^https?://(www\.|mobile\.)?<host>/hashtag/([^/?#]+)/?([?#].*)?$'
+
 [platforms.twitter.providers.xitter]
 name = "Xitter"
 home = "https://xitter.cf"
@@ -58,6 +69,8 @@ fallbacks = ["nitter-catsarch", "nitter-privacyredirect", "fastside"]
 routes.status = 'https://xitter.cf/$2'
 routes.web_status = 'https://xitter.cf/i/status/$2'
 routes.profile = 'https://xitter.cf/$2'
+routes.search = 'https://xitter.cf/search?f=tweets&q=$3'
+routes.hashtag = 'https://xitter.cf/search?f=tweets&q=%23$2'
 
 [platforms.twitter.providers.fastside]
 name = "Nitter via Fastside"
@@ -67,6 +80,8 @@ fallbacks = ["nitter-catsarch", "nitter-privacyredirect", "xitter"]
 routes.status = 'https://fastsi.de/shitter/$2'
 routes.web_status = 'https://fastsi.de/shitter/i/status/$2'
 routes.profile = 'https://fastsi.de/shitter/$2'
+routes.search = 'https://fastsi.de/shitter/search?f=tweets&q=$3'
+routes.hashtag = 'https://fastsi.de/shitter/search?f=tweets&q=%23$2'
 
 # Backups only: not published as lists of their own. Both pass Fastside's health check (Dec 25 2026).
 # XCancel (suspended) and nitter.net (legal notice on every page) were removed on Dec 29 2026.
@@ -77,6 +92,8 @@ kind = "Nitter instance"
 routes.status = 'https://nitter.catsarch.com/$2'
 routes.web_status = 'https://nitter.catsarch.com/i/status/$2'
 routes.profile = 'https://nitter.catsarch.com/$2'
+routes.search = 'https://nitter.catsarch.com/search?f=tweets&q=$3'
+routes.hashtag = 'https://nitter.catsarch.com/search?f=tweets&q=%23$2'
 
 [platforms.twitter.providers.nitter-privacyredirect]
 name = "Nitter (privacyredirect.com)"
@@ -85,6 +102,8 @@ kind = "Nitter instance"
 routes.status = 'https://nitter.privacyredirect.com/$2'
 routes.web_status = 'https://nitter.privacyredirect.com/i/status/$2'
 routes.profile = 'https://nitter.privacyredirect.com/$2'
+routes.search = 'https://nitter.privacyredirect.com/search?f=tweets&q=$3'
+routes.hashtag = 'https://nitter.privacyredirect.com/search?f=tweets&q=%23$2'
 
 # ------------------------------------------------------------------- Instagram
 [platforms.instagram]

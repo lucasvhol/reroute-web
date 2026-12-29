@@ -1,6 +1,6 @@
 ! Title: Reroute Web - social-media
 ! Description: Redirects X / Twitter to Xitter; Instagram to Imginn; TikTok to ExportTok.
-! Version: 1.6.5
+! Version: 1.7.0
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT
@@ -63,6 +63,10 @@
 @@||x.com/signup^$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/([A-Za-z0-9_]+)\/?([?#].*)?\$/https:\/\/xitter.cf\/\$2/
 @@||x.com/topics^$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/([A-Za-z0-9_]+)\/?([?#].*)?\$/https:\/\/xitter.cf\/\$2/
 @@||x.com/tos^$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/([A-Za-z0-9_]+)\/?([?#].*)?\$/https:\/\/xitter.cf\/\$2/
+/^https?:\/\/(www\.|mobile\.)?twitter\.com\/search\/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$/$urltransform=/^https?:\/\/(www\.|mobile\.)?twitter\.com\/search\/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?\$/https:\/\/xitter.cf\/search?f=tweets&q=\$3/
+/^https?:\/\/(www\.|mobile\.)?x\.com\/search\/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$/$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/search\/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?\$/https:\/\/xitter.cf\/search?f=tweets&q=\$3/
+/^https?:\/\/(www\.|mobile\.)?twitter\.com\/hashtag\/([^\/?#]+)\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.|mobile\.)?twitter\.com\/hashtag\/([^\/?#]+)\/?([?#].*)?\$/https:\/\/xitter.cf\/search?f=tweets&q=%23\$2/
+/^https?:\/\/(www\.|mobile\.)?x\.com\/hashtag\/([^\/?#]+)\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/hashtag\/([^\/?#]+)\/?([?#].*)?\$/https:\/\/xitter.cf\/search?f=tweets&q=%23\$2/
 /^https?:\/\/(www\.|m\.)?instagram\.com\/([A-Za-z0-9_.]+\/)?(p|reels?|tv)\/([A-Za-z0-9_-]+)\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.|m\.)?instagram\.com\/([A-Za-z0-9_.]+\/)?(p|reels?|tv)\/([A-Za-z0-9_-]+)\/?([?#].*)?\$/https:\/\/imginn.com\/p\/\$4\//
 @@||instagram.com/share^$urltransform=/^https?:\/\/(www\.|m\.)?instagram\.com\/([A-Za-z0-9_.]+\/)?(p|reels?|tv)\/([A-Za-z0-9_-]+)\/?([?#].*)?\$/https:\/\/imginn.com\/p\/\$4\//
 /^https?:\/\/(www\.|m\.)?instagram\.com\/([A-Za-z0-9_.]+)\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.|m\.)?instagram\.com\/([A-Za-z0-9_.]+)\/?([?#].*)?\$/https:\/\/imginn.com\/\$2\//

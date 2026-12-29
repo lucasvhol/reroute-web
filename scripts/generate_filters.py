@@ -54,6 +54,8 @@ class Rule:
     pattern: str = ""
     replacement: str = ""
     fallbacks: tuple[str, ...] = ()
+    # Provider ids of the replacement and of each fallback, in the same order.
+    providers: tuple[str, ...] = ()
 
     def lines(self) -> Iterator[str]:
         yield f"{self.selector}$urltransform={self.value}"
@@ -154,11 +156,13 @@ def build_rules(platform_id: str, provider_id: str) -> Iterator[Rule]:
         if replacement is None:
             continue  # provider cannot serve this route; leave the original page alone
         # Backups that cannot serve this route are skipped for it.
-        fallbacks = tuple(
-            backup
+        backups = [
+            (fallback_id, backup)
             for fallback_id in provider.get("fallbacks", ())
             if (backup := route_replacement(providers[fallback_id], route["id"])) is not None
-        )
+        ]
+        fallbacks = tuple(backup for _, backup in backups)
+        ids = (provider_id, *(fallback_id for fallback_id, _ in backups))
         for host in route["hosts"]:
             pattern = expand_pattern(platform, route, host)
             assert pattern.startswith("^http"), f"{route['id']}: origin change needs ^http"
@@ -168,7 +172,7 @@ def build_rules(platform_id: str, provider_id: str) -> Iterator[Rule]:
                 [f"||{host}/{segment}^" for segment in route.get("reserved", ())]
                 + [regex_selector(p) for p in route.get("reserved_patterns", ())]
             )
-            yield Rule(selector, value, exceptions, pattern, replacement, fallbacks)
+            yield Rule(selector, value, exceptions, pattern, replacement, fallbacks, ids)
 
 
 def describe(parts: list[list[str]]) -> str:
@@ -303,10 +307,17 @@ def settings_platforms(filter_def: dict) -> list[dict]:
     assert len(stable) == len(filter_def["parts"]), "settings need one stable provider per platform"
     toggles = experimental_toggles()
     order = dict.fromkeys([*stable, *(t["platform"] for t in toggles)])
+    groups = {*(s["group"] for s in stable.values()), *(t["group"] for t in toggles)}
     return [
         {
             "id": platform_id,
             "title": platforms()[platform_id]["title"],
+            "hosts": list(dict.fromkeys(h for r in platforms()[platform_id]["routes"] for h in r["hosts"])),
+            "providers": {
+                pid: {"name": candidate["name"], "home": candidate["home"]}
+                for pid, candidate in platforms()[platform_id]["providers"].items()
+            },
+            "instance": own_instance(platform_id, groups),
             "stable": stable.get(platform_id),
             "experimental": [
                 {"id": t["id"], "group": t["group"], "name": t["name"]} for t in toggles if t["platform"] == platform_id
@@ -314,6 +325,18 @@ def settings_platforms(filter_def: dict) -> list[dict]:
         }
         for platform_id in order
     ]
+
+
+def own_instance(platform_id: str, groups: set[str]) -> dict | None:
+    """Where the panel's "My instance" address goes: `prefix` in the routes of the `group` it copies."""
+    settings = load_experimental()["instances"].get(platform_id)
+    if settings is None:
+        return None
+    group = f"{platform_id}:{settings['provider']}"
+    routes = provider(platform_id, settings["provider"])["routes"].values()
+    assert group in groups, f"instances.{platform_id}: {group} has no settings row"
+    assert all(r.startswith(f"{settings['prefix']}/") for r in routes), f"instances.{platform_id}: wrong prefix"
+    return {"software": settings["software"], "group": group, "prefix": settings["prefix"]}
 
 
 def tweaks() -> list[dict]:
@@ -375,7 +398,7 @@ def toggle_rules_code(filter_def: dict) -> str:
     parts = with_toggles(filter_def)["parts"]
     tagged = [(rule, f"{p}:{v}") for p, v in parts for rule in build_rules(p, v)]
     tagged.sort(key=lambda item: next(item[0].lines()))
-    rules = [{**script_rule(rule), "group": group} for rule, group in tagged]
+    rules = [{**script_rule(rule), "providers": rule.providers, "group": group} for rule, group in tagged]
     code = SETTINGS.read_text(encoding="utf-8").rstrip("\n")
     for marker, value in (
         ("RULES", rules), ("PLATFORMS", settings_platforms(filter_def)), ("TWEAKS", tweaks()),

@@ -2,7 +2,7 @@
 // @name         Reroute Web (experimental) - twitter-xtwitterviewer
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.8.6
+// @version      1.9.0
 // @description  Redirects X / Twitter to xTwitterViewer. Backups: Nitter (catsarch.com), Nitter (privacyredirect.com).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
