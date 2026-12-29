@@ -1,6 +1,6 @@
 ! Title: Reroute Web - twitter-fastside
 ! Description: Redirects X / Twitter to Nitter via Fastside.
-! Version: 1.6.5
+! Version: 1.7.0
 ! Expires: 1 day
 ! Homepage: https://github.com/lucasvhol/reroute-web
 ! License: MIT
@@ -63,3 +63,7 @@
 @@||x.com/signup^$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/([A-Za-z0-9_]+)\/?([?#].*)?\$/https:\/\/fastsi.de\/shitter\/\$2/
 @@||x.com/topics^$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/([A-Za-z0-9_]+)\/?([?#].*)?\$/https:\/\/fastsi.de\/shitter\/\$2/
 @@||x.com/tos^$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/([A-Za-z0-9_]+)\/?([?#].*)?\$/https:\/\/fastsi.de\/shitter\/\$2/
+/^https?:\/\/(www\.|mobile\.)?twitter\.com\/search\/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$/$urltransform=/^https?:\/\/(www\.|mobile\.)?twitter\.com\/search\/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?\$/https:\/\/fastsi.de\/shitter\/search?f=tweets&q=\$3/
+/^https?:\/\/(www\.|mobile\.)?x\.com\/search\/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?$/$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/search\/?\?([^#]*&)?q=([^&#]+)(&[^#]*)?(#.*)?\$/https:\/\/fastsi.de\/shitter\/search?f=tweets&q=\$3/
+/^https?:\/\/(www\.|mobile\.)?twitter\.com\/hashtag\/([^\/?#]+)\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.|mobile\.)?twitter\.com\/hashtag\/([^\/?#]+)\/?([?#].*)?\$/https:\/\/fastsi.de\/shitter\/search?f=tweets&q=%23\$2/
+/^https?:\/\/(www\.|mobile\.)?x\.com\/hashtag\/([^\/?#]+)\/?([?#].*)?$/$urltransform=/^https?:\/\/(www\.|mobile\.)?x\.com\/hashtag\/([^\/?#]+)\/?([?#].*)?\$/https:\/\/fastsi.de\/shitter\/search?f=tweets&q=%23\$2/

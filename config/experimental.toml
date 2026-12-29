@@ -18,7 +18,7 @@
 #
 # Every provider here comes from https://fmhy.net/social-media-tools. See README "Experimental".
 
-version = "1.8.6"
+version = "1.9.0"
 
 # --------------------------------------------------------------------------- X
 # TwStalker mirrors X's paths (/user, /user/status/ID); checked on a live profile page.
@@ -335,8 +335,15 @@ regex_selector = true
 [[platforms.youtube.routes]]
 id = "watch"
 hosts = ["youtube.com"]
-# Keeps only the video ID: playlist, timestamp and tracking parameters are dropped.
+# Keeps only the video ID: playlist and tracking parameters are dropped.
 pattern = '^https?://(www\.|m\.)?<host>/watch\?(.*&)?v=([A-Za-z0-9_-]{11})([&#].*)?$'
+reserved_patterns = ['^https?://(www\.|m\.)?youtube\.com/watch\?([^#]*&)?v=([A-Za-z0-9_-]{11})(&[^#]*)?&(t=[0-9hms]+)([&#].*)?$']
+
+[[platforms.youtube.routes]]
+id = "watch_time"
+hosts = ["youtube.com"]
+# The same with a start time (&t=90s), which Invidious takes too.
+pattern = '^https?://(www\.|m\.)?<host>/watch\?([^#]*&)?v=([A-Za-z0-9_-]{11})(&[^#]*)?&(t=[0-9hms]+)([&#].*)?$'
 
 [[platforms.youtube.routes]]
 id = "shorts"
@@ -347,6 +354,12 @@ pattern = '^https?://(www\.|m\.)?<host>/(shorts|live)/([A-Za-z0-9_-]{11})/?([?#]
 id = "short_link"
 hosts = ["youtu.be"]
 pattern = '^https?://(www\.)?<host>/([A-Za-z0-9_-]{11})/?([?#].*)?$'
+reserved_patterns = ['^https?://(www\.)?youtu\.be/([A-Za-z0-9_-]{11})/?\?([^#]*&)?(t=[0-9hms]+)([&#].*)?$']
+
+[[platforms.youtube.routes]]
+id = "short_link_time"
+hosts = ["youtu.be"]
+pattern = '^https?://(www\.)?<host>/([A-Za-z0-9_-]{11})/?\?([^#]*&)?(t=[0-9hms]+)([&#].*)?$'
 
 [[platforms.youtube.routes]]
 id = "channel"
@@ -364,8 +377,10 @@ home = "https://fastsi.de"
 kind = "Auto-failover across live Invidious instances"
 fallbacks = ["invidious-nadeko", "invidious-nerdvpn"]
 routes.watch = 'https://fastsi.de/invidious/watch?v=$3'
+routes.watch_time = 'https://fastsi.de/invidious/watch?v=$3&$5'
 routes.shorts = 'https://fastsi.de/invidious/watch?v=$3'
 routes.short_link = 'https://fastsi.de/invidious/watch?v=$2'
+routes.short_link_time = 'https://fastsi.de/invidious/watch?v=$2&$4'
 routes.channel = 'https://fastsi.de/invidious/$2'
 routes.playlist = 'https://fastsi.de/invidious/playlist?list=$3'
 
@@ -381,8 +396,10 @@ home = "https://inv.nadeko.net"
 kind = "Invidious instance, with the other official instances as backups"
 fallbacks = ["invidious-nerdvpn", "invidious-chocolatemoo53", "invidious-tiekoetter", "fastside"]
 routes.watch = 'https://inv.nadeko.net/watch?v=$3'
+routes.watch_time = 'https://inv.nadeko.net/watch?v=$3&$5'
 routes.shorts = 'https://inv.nadeko.net/watch?v=$3'
 routes.short_link = 'https://inv.nadeko.net/watch?v=$2'
+routes.short_link_time = 'https://inv.nadeko.net/watch?v=$2&$4'
 routes.channel = 'https://inv.nadeko.net/$2'
 routes.playlist = 'https://inv.nadeko.net/playlist?list=$3'
 
@@ -393,8 +410,10 @@ name = "Invidious (invidious.nerdvpn.de)"
 home = "https://invidious.nerdvpn.de"
 kind = "Invidious instance"
 routes.watch = 'https://invidious.nerdvpn.de/watch?v=$3'
+routes.watch_time = 'https://invidious.nerdvpn.de/watch?v=$3&$5'
 routes.shorts = 'https://invidious.nerdvpn.de/watch?v=$3'
 routes.short_link = 'https://invidious.nerdvpn.de/watch?v=$2'
+routes.short_link_time = 'https://invidious.nerdvpn.de/watch?v=$2&$4'
 routes.channel = 'https://invidious.nerdvpn.de/$2'
 routes.playlist = 'https://invidious.nerdvpn.de/playlist?list=$3'
 
@@ -403,8 +422,10 @@ name = "Invidious (yt.chocolatemoo53.com)"
 home = "https://yt.chocolatemoo53.com"
 kind = "Invidious instance"
 routes.watch = 'https://yt.chocolatemoo53.com/watch?v=$3'
+routes.watch_time = 'https://yt.chocolatemoo53.com/watch?v=$3&$5'
 routes.shorts = 'https://yt.chocolatemoo53.com/watch?v=$3'
 routes.short_link = 'https://yt.chocolatemoo53.com/watch?v=$2'
+routes.short_link_time = 'https://yt.chocolatemoo53.com/watch?v=$2&$4'
 routes.channel = 'https://yt.chocolatemoo53.com/$2'
 routes.playlist = 'https://yt.chocolatemoo53.com/playlist?list=$3'
 
@@ -413,8 +434,10 @@ name = "Invidious (invidious.tiekoetter.com)"
 home = "https://invidious.tiekoetter.com"
 kind = "Invidious instance"
 routes.watch = 'https://invidious.tiekoetter.com/watch?v=$3'
+routes.watch_time = 'https://invidious.tiekoetter.com/watch?v=$3&$5'
 routes.shorts = 'https://invidious.tiekoetter.com/watch?v=$3'
 routes.short_link = 'https://invidious.tiekoetter.com/watch?v=$2'
+routes.short_link_time = 'https://invidious.tiekoetter.com/watch?v=$2&$4'
 routes.channel = 'https://invidious.tiekoetter.com/$2'
 routes.playlist = 'https://invidious.tiekoetter.com/playlist?list=$3'
 
@@ -439,6 +462,85 @@ id = "reading"
 title = "Reading"
 icon = "reading"
 platforms = ["articles", "medium", "quora", "fandom", "genius", "goodreads"]
+
+# ---------------------------------------------------------------------- Own instances
+# Sites whose settings row also offers "My instance": the address the user types takes the place of
+# `prefix` in the routes of `provider`, so the instance has to run the same `software`. Provider and
+# platform must have a row of their own in the panel.
+[instances.twitter]
+software = "Nitter"
+provider = "xitter"
+prefix = "https://xitter.cf"
+
+[instances.instagram]
+software = "KittyGram"
+provider = "kittygram"
+prefix = "https://kg.meowing.de"
+
+[instances.reddit]
+software = "Redlib"
+provider = "redlib-catsarch"
+prefix = "https://redlib.catsarch.com"
+
+[instances.tumblr]
+software = "PriviBlur"
+provider = "fastside"
+prefix = "https://fastsi.de/priviblur"
+
+[instances.pinterest]
+software = "Pinless"
+provider = "pinless"
+prefix = "https://pinterest.bunk.im"
+
+[instances.youtube]
+software = "Invidious"
+provider = "invidious-nadeko"
+prefix = "https://inv.nadeko.net"
+
+[instances.twitch]
+software = "SafeTwitch"
+provider = "fastside"
+prefix = "https://fastsi.de/safetwitch"
+
+[instances.imgur]
+software = "Rimgo"
+provider = "fastside"
+prefix = "https://fastsi.de/rimgo"
+
+[instances.pixiv]
+software = "PixivFE"
+provider = "fastside"
+prefix = "https://fastsi.de/pixivfe"
+
+[instances.tenor]
+software = "Soprano"
+provider = "fastside"
+prefix = "https://fastsi.de/soprano"
+
+[instances.medium]
+software = "Scribe"
+provider = "fastside"
+prefix = "https://fastsi.de/scribe"
+
+[instances.quora]
+software = "Quetre"
+provider = "fastside"
+prefix = "https://fastsi.de/quetre"
+
+[instances.fandom]
+software = "BreezeWiki"
+provider = "fastside"
+prefix = "https://fastsi.de/breezewiki"
+
+[instances.genius]
+software = "Dumb"
+provider = "fastside"
+prefix = "https://fastsi.de/dumb"
+
+[instances.goodreads]
+software = "BiblioReads"
+provider = "fastside"
+prefix = "https://fastsi.de/biblioreads"
 
 # ---------------------------------------------------------------------- YouTube tweaks
 # Tweaks rewrite a page to another page of the same site. They only ship in the all-in-one userscript,

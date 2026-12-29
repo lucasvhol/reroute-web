@@ -114,11 +114,17 @@ The stable channel is the default choice. It contains established routing config
 
 **All-in-one** bundles every stable platform with its primary provider (and the same automatic backups as the individual lists): X / Twitter, Instagram, TikTok, Reddit and news articles. It replaces every other stable subscription, so install it alone.
 
-The **all-in-one userscript** also carries every experimental viewer from the [experimental catalog](#experimental-catalog), all off by default. Its userscript manager menu has a single **⚙ Reroute Web settings** entry, available on supported sites, on pages that are not redirected (such as the X home page) and on a provider's page where a redirect lands you (such as Xitter or archive.today). It opens a settings window in the middle of the page, with a search box on top and a sidebar of sections:
+The **all-in-one userscript** also carries every experimental viewer from the [experimental catalog](#experimental-catalog), all off by default. Its userscript manager menu has three entries: **⚙ Reroute Web settings**, **Pause redirects for 1 hour** (which becomes **Resume redirects**) and, on an alternative's page, **Open original once**, which goes back to the original page without redirecting it again. The settings are available on supported sites, on pages that are not redirected (such as the X home page) and on a provider's page where a redirect lands you (such as Xitter or archive.today). It opens a settings window in the middle of the page, with a search box on top and a sidebar of sections:
 
 - **Social**, **Video & images** and **Reading**: one drop-down per site: **Off**, the stable provider, or an experimental viewer (marked ⚠). Sites with no stable provider are marked *Experimental only* and start off. Picking an experimental viewer shows a warning first; it replaces the stable provider of its site (for example, X / Twitter to Sotwe instead of Xitter), so only one provider per site is ever active. Switch a stable site to **Off** if, for example, another Reddit extension or script prefers new Reddit.
 - **Tweaks**: switches for changes within a site itself, all off by default (see [Tweaks](#tweaks)).
-- **Fallback**: what happens when an alternative is down (see [Provider fallback](#provider-fallback)).
+- **Fallback**: what happens when an alternative is down, and each site's backups: their order, which ones to use and how the last check went (see [Provider fallback](#provider-fallback)).
+- **Exceptions**: addresses that are never redirected, one per line. `x.com/nasa` covers that profile and its posts, `reddit.com/r/python` one community, `reddit.com` the whole site, and `*` stands for one part of a path. **Add this page** adds the page you are on, or its original.
+- **Export**: saves every setting to a file, and loads one in another browser.
+
+#### Your own instance
+
+Sites with open-source frontends also offer **My instance…** in their drop-down: type the address of a server that runs the software named in the box (Nitter for X, Redlib for Reddit, Invidious for YouTube, and so on). A path works too (`https://example.org/redlib`). Your instance is not checked before the redirect and has no backups, because the script only has permission to contact the providers it ships with. For the same reason the userscript menu is not available on its pages.
 
 The sidebar shows how many options are on in each section. **Search settings** looks through every section at once, by site, provider or tweak name (type "invidious" to find YouTube). **Esc**, **✕**, **Cancel** or a click outside the window closes it without saving. Drag the bottom-right corner to resize it. The layout button next to **✕** switches to a **compact** layout: the window moves to the top-right corner and the sidebar becomes a row of tabs, much like the earlier panel. The layout and the size you chose for each layout are remembered right away, without **Save**. On narrow screens the window uses the same row of tabs. Sections are set by `[[settings_sections]]` in `config/experimental.toml`.
 
@@ -224,7 +230,7 @@ Additional alternatives considered for the stable channel include Photon and Edd
 
 | Platform | Redirected | Left alone |
 |---|---|---|
-| **X / Twitter** | Profiles, posts (including `/photo/N`, `/video/N`, `/analytics`), `/i/web/status/ID` | Home, search, settings, messages, notifications, login, Grok, communities, lists, hashtags |
+| **X / Twitter** | Profiles, posts (including `/photo/N`, `/video/N`, `/analytics`), `/i/web/status/ID`, searches and hashtags (as a search for posts) | Home, settings, messages, notifications, login, Grok, communities, lists |
 | **Instagram** | Profiles, posts, reels, `/reels/CODE`, `/tv/CODE`, username-scoped `/user/p/CODE` and `/user/reel/CODE` | Home, explore, direct, stories, share links, login and account pages |
 | **TikTok** | Profiles, videos, photo posts | Short links (`vm.`, `vt.`, `/t/`), which resolve first and are then rewritten, live pages, search |
 | **Reddit** | Every page on `www`, `new`, `np`, `m`, `amp`, `i` and `sh` hosts. Galleries open as their thread. | Login, settings, chat, mod tools, media, polls, notifications, compose, answers, share links (`/r/x/s/...`) |
@@ -290,6 +296,8 @@ In the all-in-one userscript, **⚙ Reroute Web settings → Fallback** changes 
 |---|---|
 | Fallback | **Try all alternatives**, then the original page (default) · **Main alternative only**, then the original page · **No checks**: redirect straight to the main alternative (fastest, like AdGuard) |
 | Wait for an answer | Fast (1.5 s) · Normal (2.5 s, default) · Patient (5 s) |
+| Show a notice while checking | On by default: a check that takes more than 0.4 s shows "Redirecting to…" with a **Stay here** button |
+| Backups of | Per site: the order of its backups, which ones to use, and the result of the last check |
 
 | Provider | Backups, in order |
 |---|---|
@@ -350,14 +358,14 @@ Switch to a matching alternate subscription in the catalog, especially when usin
 <details>
 <summary><b>How can I open the original website?</b></summary>
 
-With a userscript that has backups, use the alternative's own link to the original page (such as the X icon on Xitter): the script lets it through. Otherwise, disable the matching subscription or script temporarily, or pause AdGuard for the site. With AdGuard, a domain-specific exception such as `@@||example.com^$urltransform` can exclude a website. For Reddit, append `?new_reddit=true` (or `&new_reddit=true` when the URL already has a query).
+In the all-in-one userscript, choose **Open original once** in the userscript menu, **Pause redirects for 1 hour**, or add the address under **Exceptions**. With any userscript that has backups, use the alternative's own link to the original page (such as the X icon on Xitter): the script lets it through. Otherwise, disable the matching subscription or script temporarily, or pause AdGuard for the site. With AdGuard, a domain-specific exception such as `@@||example.com^$urltransform` can exclude a website. For Reddit, append `?new_reddit=true` (or `&new_reddit=true` when the URL already has a query).
 
 </details>
 
 <details>
 <summary><b>Can I choose my own instance?</b></summary>
 
-Fork the repository, change the provider replacement and homepage in the appropriate TOML file, regenerate the distributions and subscribe to your fork's raw URLs.
+In the all-in-one userscript, yes: pick **My instance…** in the settings (see [Your own instance](#your-own-instance)). For the other formats, fork the repository, change the provider replacement and homepage in the appropriate TOML file, regenerate the distributions and subscribe to your fork's raw URLs.
 
 </details>
 

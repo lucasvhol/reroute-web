@@ -13,6 +13,10 @@
   //   "fallback"      { mode, timeout }: what the redirect engine does when an alternative is down
   //   "tweaks"        ids of enabled tweaks
   //   "panel"         { layout, sizes }: the panel's own layout and size, kept without Save
+  //   "instances"     { platform id: { url, on } }: the user's own instances ("My instance")
+  //   "order"         { group: { order, off } }: provider ids of its backups, in order, and those left out
+  //   "exceptions"    addresses that are never redirected, one per item, as typed
+  //   "paused"        time (ms) until which nothing is redirected
   const RULES = /*RULES*/[];
   const PLATFORMS = /*PLATFORMS*/[];
   const TWEAKS = /*TWEAKS*/[];
@@ -34,8 +38,22 @@
     return Array.isArray(value) ? value : [];
   };
   const viewers = platform => platform.experimental.map(viewer => viewer.group);
+  const ownGroup = platform => `${platform.id}:own`;
+  const object = key => {
+    const value = get(key, {});
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  };
+  // An instance address as an https URL without a trailing slash, or '' when it is not one.
+  const instanceUrl = text => {
+    const typed = String(text || '').trim();
+    const url = (/^https?:\/\//i.test(typed) ? typed : `https://${typed}`).replace(/\/+$/, '');
+    return /^https?:\/\/[a-z0-9.-]+(:[0-9]+)?(\/[\w.~/-]*)?$/i.test(url) ? url : '';
+  };
+  const instances = object('instances');
   // The group a platform redirects to, or '' when it is off.
   const choiceOf = (platform, enabled, off) => {
+    const own = platform.instance && instances[platform.id];
+    if (own && own.on && instanceUrl(own.url)) return ownGroup(platform);
     const viewer = platform.experimental.find(candidate => enabled.includes(candidate.id));
     if (viewer) return viewer.group;
     return platform.stable && !off.has(platform.id) ? platform.stable.group : '';
@@ -53,29 +71,121 @@
     ['direct', 'No checks (fastest)'],
   ];
   const TIMEOUTS = [['1500', 'Fast (1.5 s)'], ['2500', 'Normal (2.5 s)'], ['5000', 'Patient (5 s)']];
-  const FALLBACK_DEFAULTS = { mode: 'all', timeout: '2500' };
+  const FALLBACK_DEFAULTS = { mode: 'all', timeout: '2500', notice: true };
   const fallback = (() => {
     const saved = get('fallback', {}) || {};
     return {
       mode: MODES.some(([value]) => value === saved.mode) ? saved.mode : FALLBACK_DEFAULTS.mode,
       timeout: TIMEOUTS.some(([value]) => value === String(saved.timeout)) ? String(saved.timeout) : FALLBACK_DEFAULTS.timeout,
+      notice: saved.notice !== false,
     };
   })();
+  const order = object('order');
+  const exceptions = read('exceptions').filter(line => typeof line === 'string');
 
-  const save = (picked, tweaks, options) => {
+  // ------------------------------------------------------------- exceptions
+  // "x.com/nasa" covers that profile and everything under it, "reddit.com" the whole site; "*" stands
+  // for one part of a path. x.com and twitter.com are the same site.
+  const exceptionPattern = line => {
+    const match = /^(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)((?:\/[^\s?#]*)?)(?:[?#]\S*)?$/i.exec(line.trim());
+    if (!match) return null;
+    const quote = text => text.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    const host = /^(x|twitter)\.com$/i.test(match[1]) ? '(?:x|twitter)\\.com' : quote(match[1]);
+    const path = quote(match[2].replace(/\/+$/, '')).replace(/\*/g, '[^/?#]*');
+    return new RegExp(`^https?://(?:[^/?#]+\\.)?${host}(?::[0-9]+)?${path}(?:[/?#]|$)`, 'i');
+  };
+  const excepted = exceptions.map(exceptionPattern).filter(Boolean);
+  const pausedUntil = () => {
+    const until = Number(get('paused', 0));
+    return until > Date.now() ? until : 0;
+  };
+  const clock = time => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  // ------------------------------------------------------------------ rules
+  // The rules of the chosen groups, with each group's backups in the user's order. "My instance" copies
+  // the rules of a group that runs the same software and has no backups: it is not checked either.
+  const orderedReplace = rule => {
+    const { order: ids = [], off = [] } = order[rule.group] || {};
+    if (!Array.isArray(ids) || !Array.isArray(off)) return rule.replace;
+    const place = id => (ids.includes(id) ? ids.indexOf(id) : ids.length);
+    const backups = rule.providers.map((id, index) => ({ id, url: rule.replace[index] })).slice(1)
+      .filter(({ id }) => !off.includes(id))
+      .sort((a, b) => place(a.id) - place(b.id));
+    return [rule.replace[0], ...backups.map(({ url }) => url)];
+  };
+  const ownRules = platform => {
+    const url = instanceUrl(instances[platform.id].url);
+    const { group, prefix } = platform.instance;
+    return RULES.filter(rule => rule.group === group).flatMap(rule => {
+      const template = rule.replace.find(candidate => candidate.startsWith(`${prefix}/`));
+      return template ? [{ ...rule, group: ownGroup(platform), replace: [url + template.slice(prefix.length)] }] : [];
+    });
+  };
+  const ownPlatforms = PLATFORMS.filter(platform => choices.get(platform.id) === ownGroup(platform));
+  const activeRules = [
+    ...RULES.filter(rule => groups.has(rule.group)).map(rule => ({ ...rule, replace: orderedReplace(rule) })),
+    ...ownPlatforms.flatMap(ownRules),
+  ];
+  const groupName = group => {
+    const [id, providerId] = String(group).split(':');
+    const platform = PLATFORMS.find(candidate => candidate.id === id);
+    if (!platform) return 'an alternative';
+    return providerId === 'own' ? 'your instance' : platform.providers[providerId].name;
+  };
+
+  const save = ({ picked, tweaks, options, own, backups, lines }) => {
     const experimental = [];
     const off = [];
     for (const platform of PLATFORMS) {
       const group = picked.get(platform.id) ?? choices.get(platform.id);
       const viewer = platform.experimental.find(candidate => candidate.group === group);
+      if (own[platform.id]) own[platform.id].on = group === ownGroup(platform);
       if (viewer) experimental.push(viewer.id);
       else if (platform.stable && group === '') off.push(platform.id);
     }
     GM_setValue(KEY, experimental);
     GM_setValue(OFF, off);
     GM_setValue(TWEAK_KEY, TWEAKS.filter(tweak => tweaks.has(tweak.id)).map(tweak => tweak.id));
-    GM_setValue('fallback', { mode: options.mode, timeout: Number(options.timeout) });
+    GM_setValue('fallback', { mode: options.mode, timeout: Number(options.timeout), notice: options.notice });
+    GM_setValue('instances', own);
+    GM_setValue('order', backups);
+    GM_setValue('exceptions', lines);
     location.reload();
+  };
+
+  // ------------------------------------------------------- export and import
+  const strings = value => Array.isArray(value) && value.length <= 2000
+    && value.every(item => typeof item === 'string' && item.length <= 2000);
+  const record = check => value => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+    && Object.values(value).every(check);
+  const PORTABLE = {
+    experimental: strings,
+    disabled: strings,
+    tweaks: strings,
+    exceptions: strings,
+    fallback: value => record(() => true)(value) && MODES.some(([mode]) => mode === value.mode),
+    instances: record(value => Boolean(value) && typeof value.on === 'boolean' && Boolean(instanceUrl(value.url))),
+    order: record(value => Boolean(value) && strings(value.order) && strings(value.off)),
+    panel: value => record(() => true)(value) && ['window', 'compact'].includes(value.layout),
+  };
+  const exported = () => {
+    const settings = {};
+    for (const key of Object.keys(PORTABLE)) {
+      const value = get(key, null);
+      if (value !== null) settings[key] = value;
+    }
+    return JSON.stringify({ app: 'reroute-web', format: 1, settings }, null, 2);
+  };
+  // The settings of an exported file, or null when it is not one. Unknown or damaged parts are left out.
+  const imported = text => {
+    try {
+      const { app, settings } = JSON.parse(text);
+      if (app !== 'reroute-web' || !settings || typeof settings !== 'object') return null;
+      const valid = Object.entries(PORTABLE).filter(([key, check]) => key in settings && check(settings[key]));
+      return valid.length ? valid.map(([key]) => [key, settings[key]]) : null;
+    } catch {
+      return null;
+    }
   };
 
   const warning = (platform, viewer) => `Enable the experimental ${platform.title} to ${viewer.name} redirect?\n\n`
@@ -144,13 +254,23 @@
     .switch:checked { background: var(--accent); }
     .switch:checked::after { transform: translateX(18px); }
     label.row { cursor: pointer; }
+    input[type="text"], textarea { font: inherit; font-size: 13px; color: inherit; background: var(--bg); box-sizing: border-box;
+      border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; margin-top: 6px; }
+    textarea { min-height: 130px; resize: vertical; font-family: ui-monospace, Consolas, monospace; }
+    input.bad, textarea.bad { border-color: var(--warn); }
+    input[hidden], .note[hidden] { display: none; }
+    .note { color: var(--warn); }
+    .buttons { display: flex; gap: 6px; flex: none; align-items: center; }
+    .buttons button { padding: 4px 9px; font-size: 13px; }
+    .buttons button:disabled { opacity: .35; cursor: default; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     footer { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
     footer .reset { margin-right: auto; }
     button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px;
       padding: 6px 12px; cursor: pointer; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.close, button.reset { border: 0; color: var(--muted); }
-    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   `;
 
   // One-column layout: the compact corner panel, and the window on narrow screens.
@@ -158,7 +278,7 @@
     ${scope} .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
     ${scope} header { gap: 8px; padding: 10px; }
     ${scope} nav { display: flex; gap: 2px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 4px; }
-    ${scope} nav button { flex: 1 1 0; min-width: 64px; flex-direction: column; gap: 3px; margin: 0; padding: 6px 4px;
+    ${scope} nav button { flex: 1 0 auto; width: auto; min-width: 48px; flex-direction: column; gap: 3px; margin: 0; padding: 6px 4px;
       font-size: 11px; text-align: center; white-space: nowrap; }
     ${scope} nav .count { display: none; }
     ${scope} nav button[aria-current="true"] { box-shadow: inset 0 -2px var(--accent); }
@@ -176,6 +296,8 @@
     tweaks: [['path', { d: 'M4 7h9M17 7h3M4 17h3M11 17h9' }], ['circle', { cx: '15', cy: '7', r: '2' }],
       ['circle', { cx: '9', cy: '17', r: '2' }]],
     fallback: [['path', { d: 'M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9' }], ['path', { d: 'M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2' }]],
+    exceptions: [['circle', { cx: '12', cy: '12', r: '8.5' }], ['path', { d: 'M6.2 6.2l11.6 11.6' }]],
+    data: [['path', { d: 'M8 20V5M4.5 8.5L8 5l3.5 3.5M16 4v15M12.5 15.5L16 19l3.5-3.5' }]],
     close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
     window: [['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2.5' }], ['path', { d: 'M9 4v16' }]],
     compact: [['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2.5' }], ['rect', { x: '12', y: '7', width: '6', height: '10', rx: '1' }]],
@@ -208,15 +330,82 @@
     return element;
   };
 
-  const style = root => {
+  const style = (root, css = STYLES) => {
     // A constructed stylesheet is not blocked by a page's style-src CSP; a <style> element is the fallback.
     try {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync(STYLES);
+      sheet.replaceSync(css);
       root.adoptedStyleSheets = [sheet];
     } catch {
-      root.append(h('style', { textContent: STYLES }));
+      root.append(h('style', { textContent: css }));
     }
+  };
+
+  // ----------------------------------------------------------------- notices
+  // A small message in the page's corner, with one button. Returns a function that removes it.
+  const TOAST_CSS = `
+    :host { all: initial; }
+    div { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; display: flex; align-items: center; gap: 12px;
+      max-width: calc(100vw - 32px); box-sizing: border-box; padding: 10px 12px 10px 16px; border-radius: 10px;
+      font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #1c1d21; color: #e8e8ea; border: 1px solid #44464d; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+    button { font: inherit; color: inherit; background: transparent; border: 1px solid #5a5c64; border-radius: 8px;
+      padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+    button:focus-visible { outline: 2px solid #4493f8; }`;
+  let hideToast = () => {};
+  const toast = (text, label, onclick, duration = 0) => {
+    hideToast();
+    const parent = document.documentElement;
+    if (!parent) return () => {};
+    const box = h('div', { id: 'reroute-web-notice' });
+    const hide = () => box.remove();
+    hideToast = hide;
+    const root = box.attachShadow({ mode: 'open' });
+    style(root, TOAST_CSS);
+    root.append(h('div', { role: 'status' }, h('span', { textContent: text }),
+      h('button', { textContent: label, onclick: () => {
+        hide();
+        onclick();
+      } })));
+    parent.append(box);
+    if (duration) setTimeout(hide, duration);
+    return hide;
+  };
+  // Quick checks show nothing.
+  const NOTICE_DELAY = 400;
+  const notice = (url, onCancel) => {
+    if (!fallback.notice) return () => {};
+    const rule = activeRules.find(candidate => new RegExp(candidate.select, 'i').test(url)
+      && new RegExp(candidate.pattern).test(url));
+    let hide = () => {};
+    const timer = setTimeout(() => {
+      hide = toast(`Redirecting to ${groupName(rule && rule.group)}\u2026`, 'Stay here', onCancel);
+    }, NOTICE_DELAY);
+    return () => {
+      clearTimeout(timer);
+      hide();
+    };
+  };
+
+  // -------------------------------------------------------- pause and original
+  let engine = null;
+  // twitter.com only sends the browser on to x.com.
+  const sourceHosts = PLATFORMS.flatMap(platform => platform.hosts.filter(name => name !== 'twitter.com')).flatMap(name => [name, `www.${name}`]);
+  const PAUSE = 60 * 60 * 1000;
+  const resume = () => {
+    GM_setValue('paused', 0);
+    location.reload();
+  };
+  const togglePause = () => {
+    if (pausedUntil()) return resume();
+    const until = Date.now() + PAUSE;
+    GM_setValue('paused', until);
+    return toast(`Redirects are paused until ${clock(until)}.`, 'Resume', resume, 6000);
+  };
+  const openOriginal = () => {
+    const url = engine.original(sourceHosts);
+    if (url) engine.openOriginal(url);
+    else toast('The original of this page is not known.', 'OK', () => {}, 5000);
   };
 
   let host = null;
@@ -244,6 +433,9 @@
     const picked = new Map(choices);
     const tweaks = new Set(tweaksOn);
     const options = { ...fallback };
+    const own = JSON.parse(JSON.stringify(instances));
+    const backups = JSON.parse(JSON.stringify(order));
+    let lines = [...exceptions];
     const refreshers = [];
     const refresh = () => refreshers.forEach(fn => fn());
     const searchable = [];
@@ -255,7 +447,8 @@
       const select = h('select', { name: platform.id, 'aria-label': `${platform.title} redirect` },
         h('option', { value: '', textContent: 'Off' }),
         ...(platform.stable ? [h('option', { value: platform.stable.group, textContent: platform.stable.name })] : []),
-        ...platform.experimental.map(viewer => h('option', { value: viewer.group, textContent: `${viewer.name} \u26a0` })));
+        ...platform.experimental.map(viewer => h('option', { value: viewer.group, textContent: `${viewer.name} \u26a0` })),
+        ...(platform.instance ? [h('option', { value: ownGroup(platform), textContent: 'My instance\u2026' })] : []));
       select.addEventListener('change', () => {
         const viewer = platform.experimental.find(candidate => candidate.group === select.value);
         if (!viewer || select.value === picked.get(platform.id) || confirm(warning(platform, viewer))) {
@@ -269,9 +462,26 @@
       });
       const item = settingRow('div', platform.title, platform.stable ? '' : 'Experimental only', select,
         [platform.stable ? platform.stable.name : '', ...platform.experimental.map(viewer => viewer.name)]);
+      if (platform.instance) {
+        const address = h('input', { type: 'text', name: `instance-${platform.id}`, spellcheck: false, autocomplete: 'off',
+          'aria-label': `Address of your ${platform.instance.software} instance`,
+          placeholder: `Your ${platform.instance.software} instance, e.g. https://example.org`,
+          value: (own[platform.id] || {}).url || '' });
+        address.addEventListener('input', () => {
+          address.className = '';
+          if (address.value.trim()) own[platform.id] = { url: address.value.trim(), on: false };
+          else delete own[platform.id];
+        });
+        refreshers.push(() => {
+          address.hidden = picked.get(platform.id) !== ownGroup(platform);
+        });
+        addresses.set(platform.id, address);
+        item.row.children[0].append(address);
+      }
       searchable.push(item);
       return item.row;
     };
+    const addresses = new Map();
     const pages = SECTIONS.map(section => {
       const list = section.platforms.map(id => byId.get(id)).filter(Boolean);
       return {
@@ -324,14 +534,154 @@
       searchable.push(item);
       return item.row;
     };
+    const noticeBox = h('input', { type: 'checkbox', className: 'switch', name: 'fallback-notice', role: 'switch' });
+    noticeBox.addEventListener('change', () => {
+      options.notice = noticeBox.checked;
+    });
+    refreshers.push(() => {
+      noticeBox.checked = options.notice;
+    });
+    const noticeRow = settingRow('label', 'Show a notice while checking',
+      'With a button to stay on the original page', noticeBox, ['fallback', 'cancel']);
+    searchable.push(noticeRow);
+    // Backups of one site at a time: their order, whether they are used and how the last check went.
+    const backupsOf = group => {
+      const ids = [...new Set(RULES.filter(rule => rule.group === group).flatMap(rule => rule.providers.slice(1)))];
+      const saved = (backups[group] || {}).order || [];
+      const place = id => (saved.includes(id) ? saved.indexOf(id) : saved.length);
+      return ids.sort((a, b) => place(a) - place(b));
+    };
+    const health = get('reroute-web:health', {}) || {};
+    const statusOf = home => {
+      const entry = health[String(home).toLowerCase()];
+      if (!entry) return 'Not checked recently';
+      const minutes = Math.round((Date.now() - entry.at) / 60000);
+      const state = entry.up === true ? 'Up' : entry.up === 'slow' ? 'Slow' : 'Down';
+      return `${state}, checked ${minutes < 1 ? 'just now' : `${minutes} min ago`}`;
+    };
+    const siteSelect = h('select', { name: 'backup-site', 'aria-label': 'Site whose backups to change' });
+    const backupList = h('div', { className: 'backups' });
+    let backupSite = '';
+    const drawBackups = () => {
+      const sites = PLATFORMS.filter(platform => backupsOf(picked.get(platform.id)).length);
+      if (!sites.some(platform => platform.id === backupSite)) backupSite = sites.length ? sites[0].id : '';
+      siteSelect.replaceChildren(...sites.map(platform => h('option', { value: platform.id, textContent: platform.title })));
+      siteSelect.value = backupSite;
+      if (!backupSite) return backupList.replaceChildren(h('p', { textContent: 'No chosen site has backups.' }));
+      const platform = byId.get(backupSite);
+      const group = picked.get(backupSite);
+      const ids = backupsOf(group);
+      const off = new Set((backups[group] || {}).off || []);
+      const change = (nextIds, nextOff) => {
+        backups[group] = { order: nextIds, off: [...nextOff] };
+        drawBackups();
+      };
+      const swap = (index, by) => {
+        const next = [...ids];
+        [next[index], next[index + by]] = [next[index + by], next[index]];
+        change(next, off);
+      };
+      const main = platform.providers[group.split(':')[1]];
+      return backupList.replaceChildren(
+        settingRow('div', main.name, `Main alternative. ${statusOf(main.home)}`, h('span'), []).row,
+        ...ids.map((id, index) => {
+          const { name, home } = platform.providers[id];
+          const use = h('input', { type: 'checkbox', className: 'switch', name: `backup-${id}`, role: 'switch', checked: !off.has(id),
+            'aria-label': `Use ${name}` });
+          use.addEventListener('change', () => {
+            if (use.checked) off.delete(id);
+            else off.add(id);
+            change(ids, off);
+          });
+          return settingRow('div', `${index + 1}. ${name}`, statusOf(home), h('span', { className: 'buttons' },
+            h('button', { name: `up-${id}`, textContent: '\u2191', 'aria-label': `Move ${name} up`, disabled: index === 0,
+              onclick: () => swap(index, -1) }),
+            h('button', { name: `down-${id}`, textContent: '\u2193', 'aria-label': `Move ${name} down`,
+              disabled: index === ids.length - 1, onclick: () => swap(index, 1) }),
+            use), []).row;
+        }));
+    };
+    siteSelect.addEventListener('change', () => {
+      backupSite = siteSelect.value;
+      drawBackups();
+    });
+    refreshers.push(drawBackups);
+    const backupRow = settingRow('div', 'Backups of', 'Tried in this order when the main alternative is down', siteSelect,
+      ['fallback', 'backup', 'order', 'status']);
+    searchable.push(backupRow);
     pages.push({
       id: 'fallback', title: 'Fallback', icon: 'fallback', count: () => '',
       content: [
         option('mode', 'When an alternative is down', 'What to try before going back to the original page', MODES),
         option('timeout', 'Wait for an answer', 'How long each alternative may take to answer', TIMEOUTS),
+        noticeRow.row,
         h('p', { textContent: 'Before leaving a page, every alternative is checked at once and the first one in order '
           + 'that answers wins. When a page fails after the redirect, the next alternative is tried and, after the '
-          + 'last one, the original page.' })],
+          + 'last one, the original page.' }),
+        backupRow.row, backupList],
+    });
+
+    // ------------------------------------------------------------ exceptions
+    const list = h('textarea', { name: 'exceptions', spellcheck: false, 'aria-label': 'Addresses that are never redirected',
+      placeholder: 'x.com/nasa\nreddit.com/r/python\nyoutube.com/@*' });
+    const wrong = h('small', { className: 'note', hidden: true });
+    const readLines = () => {
+      lines = list.value.split('\n').map(line => line.trim()).filter(Boolean);
+      const bad = lines.filter(line => !exceptionPattern(line));
+      list.className = bad.length ? 'bad' : '';
+      wrong.hidden = !bad.length;
+      wrong.textContent = bad.length ? `Not an address: ${bad.join(', ')}` : '';
+      return !bad.length;
+    };
+    list.addEventListener('input', readLines);
+    refreshers.push(() => {
+      list.value = lines.join('\n');
+    });
+    const thisPage = (engine && engine.original(sourceHosts)) || location.href;
+    const exceptionRow = settingRow('div', 'Never redirect', 'One address per line. An address covers everything under it; '
+      + '* stands for one part of a path.', h('span'), ['exceptions', 'exclude', 'allow']);
+    exceptionRow.row.children[0].append(list, wrong);
+    searchable.push(exceptionRow);
+    pages.push({
+      id: 'exceptions', title: 'Exceptions', icon: 'exceptions', count: () => (lines.length ? String(lines.length) : ''),
+      content: [exceptionRow.row, h('div', { className: 'actions' },
+        h('button', { name: 'except-page', textContent: 'Add this page', title: thisPage, onclick: () => {
+          const line = thisPage.split(/[?#]/)[0].replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+          readLines();
+          if (!lines.includes(line)) lines.push(line);
+          refresh();
+          readLines();
+        } }))],
+    });
+
+    // ----------------------------------------------------- export and import
+    const message = h('p', { textContent: '', role: 'status' });
+    const load = text => {
+      const found = imported(text);
+      if (!found) {
+        message.textContent = 'That is not a ReRoute Web settings file.';
+        return;
+      }
+      if (!confirm(`Replace your current settings with the ${found.length} groups of settings in this file?`)) return;
+      for (const [key, value] of found) GM_setValue(key, value);
+      location.reload();
+    };
+    const file = h('input', { type: 'file', name: 'import-file', accept: '.json,application/json', hidden: true,
+      onchange: () => {
+        if (file.files && file.files[0]) file.files[0].text().then(load);
+      } });
+    const dataRow = settingRow('div', 'Move your settings', 'A file with everything in this panel, for another browser or as a copy. '
+      + 'Changes not saved yet are not in it.', h('span'), ['export', 'import', 'backup file', 'copy']);
+    searchable.push(dataRow);
+    pages.push({
+      id: 'data', title: 'Export', icon: 'data', count: () => '',
+      content: [dataRow.row, h('div', { className: 'actions' },
+        h('button', { name: 'export', textContent: 'Export to a file', onclick: () => {
+          const url = URL.createObjectURL(new Blob([exported()], { type: 'application/json' }));
+          h('a', { href: url, download: 'reroute-web-settings.json' }).click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } }),
+        h('button', { name: 'import', textContent: 'Import a file', onclick: () => file.click() }), file), message],
     });
 
     // ------------------------------------------------- sidebar and sections
@@ -350,7 +700,11 @@
       return { section, button };
     });
     const empty = h('p', { className: 'empty', textContent: 'No setting matches.', hidden: true });
-    const content = h('div', { className: 'content' }, ...sections.map(({ section }) => section), empty);
+    const until = pausedUntil();
+    const paused = until ? [h('div', { className: 'row' },
+      h('span', { className: 'text', textContent: `Redirects are paused until ${clock(until)}.` }),
+      h('button', { name: 'resume', textContent: 'Resume', onclick: resume }))] : [];
+    const content = h('div', { className: 'content' }, ...paused, ...sections.map(({ section }) => section), empty);
     const search = h('input', { type: 'search', name: 'search', placeholder: 'Search settings',
       'aria-label': 'Search settings', autocomplete: 'off' });
     // Without a query one section shows; with one, every matching row of every section does.
@@ -401,10 +755,27 @@
             for (const platform of PLATFORMS) picked.set(platform.id, defaultOf(platform));
             tweaks.clear();
             Object.assign(options, FALLBACK_DEFAULTS);
+            for (const group of Object.keys(backups)) delete backups[group];
             refresh();
           } }),
         h('button', { textContent: 'Cancel', onclick: close }),
-        h('button', { className: 'primary', textContent: 'Save & reload', onclick: () => save(picked, tweaks, options) })));
+        h('button', { className: 'primary', textContent: 'Save & reload', onclick: () => {
+          const missing = PLATFORMS.find(platform => picked.get(platform.id) === ownGroup(platform)
+            && !instanceUrl((own[platform.id] || {}).url));
+          if (missing) {
+            show(pages.findIndex(page => page.id === SECTIONS.find(section => section.platforms.includes(missing.id)).id));
+            const address = addresses.get(missing.id);
+            address.className = 'bad';
+            address.focus();
+          } else if (!readLines()) {
+            show(pages.findIndex(page => page.id === 'exceptions'));
+            list.focus();
+          } else {
+            // Addresses typed for a site that uses another alternative are kept only when valid.
+            for (const id of Object.keys(own)) if (!instanceUrl(own[id].url)) delete own[id];
+            save({ picked, tweaks, options, own, backups, lines });
+          }
+        } })));
     // Closes on a click outside the panel, but not when a drag that began inside (resizing, selecting
     // text) ends outside it.
     let pressedOutside = false;
@@ -491,12 +862,19 @@
     }
   };
 
-  if (typeof GM_registerMenuCommand === 'function' && typeof GM_setValue === 'function') {
-    GM_registerMenuCommand('\u2699 Reroute Web settings', safeOpen);
-  }
   const enabled = new Set(tweaksOn);
   return {
-    rules: RULES.filter(rule => groups.has(rule.group)),
+    skip: url => pausedUntil() > 0 || excepted.some(pattern => pattern.test(url)),
+    trusted: ownPlatforms.map(platform => /^https?:\/\/[^/]+/i.exec(instanceUrl(instances[platform.id].url))[0].toLowerCase()),
+    notice,
+    start: api => {
+      engine = api;
+      if (typeof GM_registerMenuCommand !== 'function' || typeof GM_setValue !== 'function') return;
+      GM_registerMenuCommand('\u2699 Reroute Web settings', safeOpen);
+      if (api.onProvider) GM_registerMenuCommand('Open original once', openOriginal);
+      GM_registerMenuCommand(pausedUntil() ? 'Resume redirects' : 'Pause redirects for 1 hour', togglePause);
+    },
+    rules: activeRules,
     tweaks: TWEAKS.filter(tweak => enabled.has(tweak.id)).flatMap(tweak => tweak.rules),
   };
 })()

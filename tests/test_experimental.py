@@ -35,7 +35,7 @@ from scripts.generate_filters import (
 )
 from tests.test_rules import ROOT, transform
 from tests.test_ubo import run_scriptlet, scriptlet_code
-from tests.test_userscripts import run_userscripts
+from tests.test_userscripts import run_stay, run_userscripts
 
 NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(NODE is None, reason="Node.js is needed to run the scripts")
@@ -120,7 +120,9 @@ CASES = [
     ("tumblr", "https://staff.tumblr.com/tagged/cats", "https://staff.tumblr.com/tagged/cats"),
     ("tumblr", "https://assets.tumblr.com/", "https://assets.tumblr.com/"),
     # YouTube
-    ("youtube", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1&t=10s", "https://fastsi.de/invidious/watch?v=dQw4w9WgXcQ"),
+    ("youtube", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1&t=10s", "https://fastsi.de/invidious/watch?v=dQw4w9WgXcQ&t=10s"),
+    ("youtube", "https://youtu.be/dQw4w9WgXcQ?si=abc&t=90", "https://fastsi.de/invidious/watch?v=dQw4w9WgXcQ&t=90"),
+    ("youtube", "https://youtu.be/dQw4w9WgXcQ?t=1m30s&si=abc", "https://fastsi.de/invidious/watch?v=dQw4w9WgXcQ&t=1m30s"),
     ("youtube", "https://m.youtube.com/watch?feature=share&v=dQw4w9WgXcQ", "https://fastsi.de/invidious/watch?v=dQw4w9WgXcQ"),
     ("youtube", "https://www.youtube.com/shorts/dQw4w9WgXcQ", "https://fastsi.de/invidious/watch?v=dQw4w9WgXcQ"),
     ("youtube", "https://youtu.be/dQw4w9WgXcQ?si=tracking", "https://fastsi.de/invidious/watch?v=dQw4w9WgXcQ"),
@@ -132,7 +134,7 @@ CASES = [
     ("youtube", "https://www.youtube.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/embed/dQw4w9WgXcQ"),
     ("youtube", "https://music.youtube.com/watch?v=dQw4w9WgXcQ", "https://music.youtube.com/watch?v=dQw4w9WgXcQ"),
     # Invidious serves YouTube's own paths, so only the host changes (Shorts open as /watch?v=).
-    ("youtube-invidious", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s", "https://inv.nadeko.net/watch?v=dQw4w9WgXcQ"),
+    ("youtube-invidious", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s", "https://inv.nadeko.net/watch?v=dQw4w9WgXcQ&t=10s"),
     ("youtube-invidious", "https://m.youtube.com/shorts/dQw4w9WgXcQ", "https://inv.nadeko.net/watch?v=dQw4w9WgXcQ"),
     ("youtube-invidious", "https://youtu.be/dQw4w9WgXcQ", "https://inv.nadeko.net/watch?v=dQw4w9WgXcQ"),
     ("youtube-invidious", "https://www.youtube.com/@NASA", "https://inv.nadeko.net/@NASA"),
@@ -572,11 +574,18 @@ const results = cases.map(([enabled, url, off = [], saved = {}]) => {
       else gm[key] = value;
     },
     GM_registerMenuCommand: (label, fn) => menu.push([label, fn]),
+    setTimeout: () => 0, clearTimeout() {},
     confirm: text => { warnings.push(text); return confirmed; },
   });
   const nodes = () => [...html.walk()];
   for (const [action, name, value] of steps) {
     if (action === 'menu') menu[0][1]();
+    if (action === 'command') menu.find(([label]) => label === name)[1]();
+    if (action === 'write') {
+      const field = nodes().find(node => ['input', 'textarea'].includes(node.tag) && node.name === name);
+      field.value = value;
+      field.fire('input');
+    }
     // The page re-renders and drops the panel, as single-page apps can.
     if (action === 'drop') nodes().find(node => node.attributes.id === 'reroute-web-settings' || node.id === 'reroute-web-settings').remove();
     if (action === 'pick') {
@@ -601,11 +610,11 @@ const results = cases.map(([enabled, url, off = [], saved = {}]) => {
     .filter(node => node.tag === 'select' || (node.tag === 'input' && node.type === 'checkbox'))
     .map(node => [node.name, node.tag === 'select' ? node.value : Boolean(node.checked)]));
   // Platform drop-downs left visible by the search box.
-  const visible = nodes().filter(node => node.tag === 'select' && !node.parent.hidden && !node.name.startsWith('fallback-'))
+  const visible = nodes().filter(node => node.tag === 'select' && !node.parent.hidden && !/^(fallback|backup)-/.test(node.name))
     .map(node => node.name);
   const dialog = nodes().find(node => node.attributes.role === 'dialog');
   const view = dialog ? { className: dialog.className, width: dialog.style.width, logo: nodes().filter(node => node.tag === 'svg').length > 0 } : null;
-  return { target, stored, disabled, fallback: gm.fallback ?? null, tweaks: gm.tweaks ?? null, panelPrefs: gm.panel ?? null,
+  return { gm, target, stored, disabled, fallback: gm.fallback ?? null, tweaks: gm.tweaks ?? null, panelPrefs: gm.panel ?? null,
     reloaded, warnings, panel, visible, view, menu: menu.map(([label]) => label) };
 });
 process.stdout.write(JSON.stringify(results));
@@ -615,7 +624,9 @@ ALL_IN_ONE = USERSCRIPTS / "all-in-one.user.js"
 TOGGLE_IDS = [t["id"] for t in experimental_toggles()]
 STABLE_PARTS = next(f for f in load_config()["filters"] if f["name"] == "all-in-one")["parts"]
 STABLE_PLATFORMS = [p for p, _ in STABLE_PARTS]
-MENU = ["\u2699 Reroute Web settings"]
+PAUSE = "Pause redirects for 1 hour"
+MENU = ["\u2699 Reroute Web settings", PAUSE]
+PROVIDER_MENU = [MENU[0], "Open original once", PAUSE]
 
 
 def run_all_in_one(cases: list[tuple], steps: list[list] = (), confirmed: bool = True, referrer: str = "") -> list[dict]:
@@ -683,12 +694,13 @@ def test_menu_has_a_single_settings_entry_and_panel_shows_current_choices():
     [result] = run_all_in_one([(["twitter-sotwe", "youtube"], "https://x.com/home", ["reddit"])], steps=[["menu"]])
     assert result["menu"] == MENU
     expected = {p: f"{p}:{v}" for p, v in STABLE_PARTS} | {"twitter": "twitter:sotwe", "reddit": "", "youtube": "youtube:fastside"}
+    backups = {"backup-site": "twitter", "backup-twstalker": True}
     platforms_in_panel = list(dict.fromkeys([*STABLE_PLATFORMS, *(t["platform"] for t in experimental_toggles())]))
     # The sidebar sections list every platform once, in their own order.
     in_sections = [p for section in load_experimental()["settings_sections"] for p in section["platforms"]]
     assert sorted(in_sections) == sorted(platforms_in_panel)
-    assert list(result["panel"]) == [*in_sections, *TWEAK_BOXES, "fallback-mode", "fallback-timeout"]
-    assert result["panel"] == {p: expected.get(p, "") for p in platforms_in_panel} | dict.fromkeys(TWEAK_BOXES, False) | FALLBACK_DEFAULTS
+    assert list(result["panel"]) == [*in_sections, *TWEAK_BOXES, *FALLBACK_DEFAULTS, *backups]
+    assert result["panel"] == {p: expected.get(p, "") for p in platforms_in_panel} | dict.fromkeys(TWEAK_BOXES, False) | FALLBACK_DEFAULTS | backups
     # Opening the panel changes nothing until it is saved.
     assert not result["reloaded"] and result["stored"] == ["twitter-sotwe", "youtube"]
 
@@ -718,10 +730,12 @@ def test_panel_cancel_escape_and_defaults():
     saved = {"tweaks": ["youtube-shorts"]}
     [reset] = run_all_in_one([(["twitter-sotwe", "youtube"], "https://x.com/home", ["reddit"], saved)], steps=[["menu"], ["click", "Defaults"], ["click", "Save & reload"]])
     assert reset["stored"] == [] and reset["disabled"] == [] and reset["tweaks"] == [] and reset["reloaded"]
-    assert reset["fallback"] == {"mode": "all", "timeout": 2500}
+    assert reset["fallback"] == {"mode": "all", "timeout": 2500, "notice": True}
 
 
-FALLBACK_DEFAULTS = {"fallback-mode": "all", "fallback-timeout": "2500"}
+FALLBACK_DEFAULTS = {"fallback-mode": "all", "fallback-timeout": "2500", "fallback-notice": True}
+# The Fallback section shows the backups of one site at a time.
+BACKUPS = {"backup-site": "twitter", "backup-nitter-catsarch": True, "backup-nitter-privacyredirect": True, "backup-fastside": True}
 TWEAK_BOXES = [f"tweak-{t['id']}" for t in tweaks()]
 
 
@@ -729,10 +743,10 @@ TWEAK_BOXES = [f"tweak-{t['id']}" for t in tweaks()]
 def test_panel_saves_fallback_options():
     steps = [["menu"], ["pick", "fallback-mode", "primary"], ["pick", "fallback-timeout", "1500"], ["click", "Save & reload"]]
     [saved] = run_all_in_one([([], "https://x.com/home")], steps=steps)
-    assert saved["fallback"] == {"mode": "primary", "timeout": 1500} and saved["reloaded"] and not saved["warnings"]
+    assert saved["fallback"] == {"mode": "primary", "timeout": 1500, "notice": True} and saved["reloaded"] and not saved["warnings"]
     # Saved options show when the panel opens again; unknown values fall back to the defaults.
     [shown] = run_all_in_one([([], "https://x.com/home", [], {"fallback": {"mode": "direct", "timeout": 5000}})], steps=[["menu"]])
-    assert {k: shown["panel"][k] for k in FALLBACK_DEFAULTS} == {"fallback-mode": "direct", "fallback-timeout": "5000"}
+    assert {k: shown["panel"][k] for k in FALLBACK_DEFAULTS} == FALLBACK_DEFAULTS | {"fallback-mode": "direct", "fallback-timeout": "5000"}
     [bad] = run_all_in_one([([], "https://x.com/home", [], {"fallback": {"mode": "x", "timeout": 7}})], steps=[["menu"]])
     assert {k: bad["panel"][k] for k in FALLBACK_DEFAULTS} == FALLBACK_DEFAULTS
 
@@ -754,7 +768,9 @@ def test_menu_is_reachable_on_provider_pages_after_a_redirect():
     for enabled in ([], TOGGLE_IDS):
         results = run_all_in_one([(enabled, url) for url in urls])
         assert [r["target"] for r in results] == urls
-        assert all(r["menu"] == MENU for r in results)
+        assert all(r["menu"] in (MENU, PROVIDER_MENU) for r in results)
+        # Only providers in use offer the way back to the original.
+        assert results[hosts.index("xitter.cf")]["menu"] == (MENU if enabled else PROVIDER_MENU)
 
 
 @needs_node
@@ -857,7 +873,7 @@ def test_panel_search_filters_sites_by_name_and_provider():
     [tweak] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "shorts"]])
     assert tweak["visible"] == []
     [cleared] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["type", "you"], ["type", ""]])
-    assert len(cleared["visible"]) == len(cleared["panel"]) - len(TWEAK_BOXES) - len(FALLBACK_DEFAULTS)
+    assert len(cleared["visible"]) == len(cleared["panel"]) - len(TWEAK_BOXES) - len(FALLBACK_DEFAULTS) - len(BACKUPS)
 
 
 def test_settings_panel_uses_line_icons_not_emoji():
@@ -888,3 +904,125 @@ def test_menu_reopens_after_the_page_removed_the_panel():
     assert result["view"] is not None and result["panel"]["twitter"] == "twitter:xitter"
     [twice] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["menu"]])
     assert len([k for k in twice["panel"] if k == "twitter"]) == 1 and twice["view"] is not None
+
+
+# ------------------------------------- own instances, backups, exceptions, pause
+
+SAVE = ["click", "Save & reload"]
+HOUR = 60 * 60 * 1000
+
+
+@needs_node
+def test_own_instance_takes_the_place_of_the_alternative():
+    def on(url: str) -> dict:
+        return {"instances": {p: {"url": url, "on": True} for p in load_experimental()["instances"]}}
+
+    results = run_all_in_one([
+        ([], "https://x.com/nasa/status/1", [], on("https://nitter.example.org/")),
+        ([], "https://www.reddit.com/r/python/", [], on("home.example.org/redlib")),
+        (["youtube"], "https://youtu.be/dQw4w9WgXcQ?t=9", [], on("http://192.168.1.5:3000")),
+        ([], "https://nasa.tumblr.com/post/12/x", [], on("https://pb.example.org")),
+        # Switched off, or not an address: the site's usual choice applies.
+        ([], "https://x.com/nasa", [], {"instances": {"twitter": {"url": "https://nitter.example.org", "on": False}}}),
+        ([], "https://x.com/nasa", [], on("javascript:alert(1)")),
+        ([], "https://x.com/nasa", [], on("https://a.example/$1")),
+    ])
+    assert [r["target"] for r in results] == [
+        "https://nitter.example.org/nasa/status/1",
+        "https://home.example.org/redlib/r/python/",
+        "http://192.168.1.5:3000/watch?v=dQw4w9WgXcQ&t=9",
+        "https://pb.example.org/nasa/12/x",
+        "https://xitter.cf/nasa", "https://xitter.cf/nasa", "https://xitter.cf/nasa",
+    ]
+
+
+@needs_node
+def test_panel_saves_an_own_instance_only_with_an_address():
+    pick = [["menu"], ["pick", "twitter", "twitter:own"]]
+    [missing] = run_all_in_one([([], "https://x.com/home")], steps=[*pick, SAVE])
+    assert not missing["reloaded"] and "instances" not in missing["gm"]
+    [saved] = run_all_in_one([([], "https://x.com/home")], steps=[*pick, ["write", "instance-twitter", "nitter.example.org"], SAVE])
+    assert saved["reloaded"] and saved["gm"]["instances"] == {"twitter": {"url": "nitter.example.org", "on": True}}
+    [back] = run_all_in_one([([], "https://x.com/home", [], saved["gm"])], steps=[["menu"], ["pick", "twitter", "twitter:xitter"], SAVE])
+    assert back["gm"]["instances"]["twitter"]["on"] is False and back["disabled"] == []
+
+
+@needs_node
+def test_backup_order_is_saved_and_used():
+    steps = [["menu"], ["click", "up-fastside"], ["click", "up-fastside"], ["check", "backup-nitter-catsarch", False], SAVE]
+    [saved] = run_all_in_one([([], "https://x.com/home")], steps=steps)
+    assert saved["gm"]["order"] == {
+        "twitter:xitter": {"order": ["fastside", "nitter-catsarch", "nitter-privacyredirect"], "off": ["nitter-catsarch"]}}
+    import time
+
+    down = {"reroute-web:health": {"https://xitter.cf": {"up": False, "at": int(time.time() * 1000)}}}
+    moved = run_stay("https://x.com/nasa", [], name="all-in-one", saved={"order": saved["gm"]["order"], **down})
+    assert moved["went"] == ["https://fastsi.de/shitter/nasa"]
+    # Without a saved order, or with a damaged one, the configured order applies.
+    for order in ({}, {"twitter:xitter": {"order": "x"}}, {"twitter:xitter": {"order": ["gone"], "off": []}}):
+        assert run_stay("https://x.com/nasa", [], name="all-in-one", saved={"order": order, **down})["went"] == ["https://nitter.catsarch.com/nasa"]
+
+
+@needs_node
+@pytest.mark.parametrize(("line", "url", "kept"), [
+    ("x.com/nasa", "https://x.com/NASA/status/1", True),
+    ("x.com/nasa", "https://twitter.com/nasa", True),
+    ("x.com/nasa", "https://x.com/nasahistory", False),
+    ("https://www.reddit.com/r/python/?a=1", "https://reddit.com/r/python/comments/abc/x/", True),
+    ("reddit.com/r/python", "https://www.reddit.com/r/django/", False),
+    ("reddit.com", "https://www.reddit.com/r/django/", True),
+    ("instagram.com/*/", "https://www.instagram.com/nasa/", True),
+    ("dit.com", "https://www.reddit.com/r/django/", False),
+    ("not an address", "https://x.com/nasa", False),
+])
+def test_exceptions_are_never_redirected(line, url, kept):
+    [result] = run_all_in_one([([], url, [], {"exceptions": [line]})])
+    assert (result["target"] == url) is kept
+
+
+@needs_node
+def test_panel_saves_exceptions_and_refuses_what_is_not_an_address():
+    steps = [["menu"], ["write", "exceptions", "x.com/nasa\n\n reddit.com/r/python "], SAVE]
+    [saved] = run_all_in_one([([], "https://x.com/home")], steps=steps)
+    assert saved["reloaded"] and saved["gm"]["exceptions"] == ["x.com/nasa", "reddit.com/r/python"]
+    [bad] = run_all_in_one([([], "https://x.com/home")], steps=[["menu"], ["write", "exceptions", "nasa"], SAVE])
+    assert not bad["reloaded"] and "exceptions" not in bad["gm"]
+    [page] = run_all_in_one([([], "https://xitter.cf/nasa?x=1")], steps=[["menu"], ["click", "except-page"], SAVE])
+    assert page["gm"]["exceptions"] == ["x.com/nasa"]
+
+
+@needs_node
+def test_pause_stops_redirects_until_it_ends():
+    import time
+
+    now = int(time.time() * 1000)
+    active, ended = run_all_in_one([
+        ([], "https://x.com/nasa", [], {"paused": now + HOUR}), ([], "https://x.com/nasa", [], {"paused": now - 1})])
+    assert active["target"] == "https://x.com/nasa" and active["menu"][-1] == "Resume redirects"
+    assert ended["target"] == "https://xitter.cf/nasa" and ended["menu"] == MENU
+    [paused] = run_all_in_one([([], "https://x.com/home")], steps=[["command", PAUSE]])
+    assert now + HOUR <= paused["gm"]["paused"] <= now + HOUR + 60_000
+    [resumed] = run_all_in_one([([], "https://x.com/nasa", [], {"paused": now + HOUR})], steps=[["menu"], ["click", "resume"]])
+    assert resumed["gm"]["paused"] == 0 and resumed["reloaded"]
+
+
+@needs_node
+@pytest.mark.parametrize(("page", "original"), [
+    ("https://xitter.cf/nasa/status/1", "https://x.com/nasa/status/1"),
+    ("https://imginn.com/p/AbC/", "https://instagram.com/p/AbC/"),
+    ("https://old.reddit.com/r/python/", "https://reddit.com/r/python/"),
+    # Not worked out from the address: the tab stays where it is.
+    ("https://exporttok.com/tiktok/account/nasa", "https://exporttok.com/tiktok/account/nasa"),
+])
+def test_open_original_once(page, original):
+    [result] = run_all_in_one([([], page)], steps=[["command", "Open original once"]])
+    assert result["target"] == original
+    if original != page:
+        assert result["gm"]["reroute-web:keep"]["url"] == result["target"]
+
+
+def test_own_instances_come_from_config():
+    from scripts.generate_filters import settings_platforms
+
+    rows = settings_platforms(next(f for f in load_config()["filters"] if f["name"] == "all-in-one"))
+    assert {r["id"] for r in rows if r["instance"]} == set(load_experimental()["instances"])

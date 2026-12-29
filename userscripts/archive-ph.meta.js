@@ -2,7 +2,7 @@
 // @name         Reroute Web - archive-ph
 // @namespace    https://github.com/lucasvhol/adguard-access-redirector
 // @author       lucasvhol
-// @version      1.6.5
+// @version      1.7.0
 // @description  Redirects News articles to archive.today (.ph). Backups: archive.today (.is), archive.today (.li), archive.today (.md).
 // @homepageURL  https://github.com/lucasvhol/reroute-web
 // @supportURL   https://github.com/lucasvhol/reroute-web/issues
